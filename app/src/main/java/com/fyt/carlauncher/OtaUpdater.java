@@ -2,7 +2,6 @@ package com.fyt.carlauncher;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -27,73 +26,90 @@ public class OtaUpdater {
     private static final String LATEST_RELEASE_API =
             "https://api.github.com/repos/Nixouuu/CarLauncherFYT/releases/latest";
 
+    private static final String RELEASES_PAGE = "https://github.com/Nixouuu/CarLauncherFYT/releases";
+
     public interface UpdateCallback {
         void onUpdateAvailable(String latestTag, String downloadUrl);
 
         /** Vérification impossible (pas d'Internet, GitHub indisponible) : à réessayer bientôt. */
         default void onCheckFailed() {}
+
+        /** GitHub a répondu : la version installée est la plus récente. */
+        default void onUpToDate() {}
     }
 
     /** Un seul téléchargement à la fois (plusieurs appuis sur « MÀJ » ouvraient plusieurs installations). */
     private static volatile boolean downloading;
 
     public static void checkForUpdate(final Context context, ExecutorService executor, final UpdateCallback callback) {
-        executor.execute(new Runnable() {
-            @Override
-            public void run() {
-                HttpURLConnection conn = null;
-                boolean checked = false;
-                try {
-                    PackageInfo pInfo = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-                    int currentCode = pInfo.versionCode;
-
-                    URL url = new URL(LATEST_RELEASE_API);
-                    conn = (HttpURLConnection) url.openConnection();
-                    conn.setConnectTimeout(4000);
-                    conn.setReadTimeout(4000);
-                    conn.setRequestProperty("Accept", "application/vnd.github+json");
-                    if (conn.getResponseCode() != 200) return;
-
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = reader.readLine()) != null) sb.append(line);
-                    reader.close();
-
-                    JSONObject json = new JSONObject(sb.toString());
-                    checked = true;   // réponse valide de GitHub, même s'il n'y a pas de nouvelle version
-                    final String tag = json.optString("tag_name", "");
-                    int remoteCode = parseBuildNumber(tag);
-                    if (remoteCode <= currentCode) return;
-
-                    JSONArray assets = json.optJSONArray("assets");
-                    if (assets == null) return;
-                    String foundUrl = null;
-                    for (int i = 0; i < assets.length(); i++) {
-                        JSONObject asset = assets.getJSONObject(i);
-                        String name = asset.optString("name", "");
-                        if (name.endsWith(".apk")) {
-                            foundUrl = asset.optString("browser_download_url", null);
-                            break;
-                        }
-                    }
-                    if (foundUrl == null) return;
-
-                    final String apkUrl = foundUrl;
-                    new Handler(Looper.getMainLooper()).post(new Runnable() {
-                        @Override
-                        public void run() {
-                            callback.onUpdateAvailable(tag, apkUrl);
-                        }
-                    });
-                } catch (Exception ignored) {
-                } finally {
-                    if (conn != null) conn.disconnect();
-                    // Dans finally : les « return » du bloc try (HTTP ≠ 200) passent aussi par ici.
-                    if (!checked) new Handler(Looper.getMainLooper()).post(callback::onCheckFailed);
-                }
+        executor.execute(() -> {
+            final Handler main = new Handler(Looper.getMainLooper());
+            // L'API GitHub sans compte est limitée à 60 requêtes/h par adresse IP, et une adresse de réseau
+            // cellulaire est partagée entre beaucoup de gens : en cas de refus, on passe par la page du site.
+            String[] latest = latestFromApi();
+            if (latest == null) latest = latestFromWebsite();
+            if (latest == null) {
+                main.post(callback::onCheckFailed);
+                return;
+            }
+            final String tag = latest[0], apkUrl = latest[1];
+            if (parseBuildNumber(tag) > BuildConfig.VERSION_CODE) {
+                main.post(() -> callback.onUpdateAvailable(tag, apkUrl));
+            } else {
+                main.post(callback::onUpToDate);
             }
         });
+    }
+
+    /** @return {version, adresse de l'APK}, ou null si GitHub ne répond pas ou si l'APK n'est pas en ligne. */
+    private static String[] latestFromApi() {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(LATEST_RELEASE_API).openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setRequestProperty("Accept", "application/vnd.github+json");
+            if (conn.getResponseCode() != 200) return null;
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null) sb.append(line);
+            }
+            JSONObject json = new JSONObject(sb.toString());
+            JSONArray assets = json.getJSONArray("assets");
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject asset = assets.getJSONObject(i);
+                if (asset.optString("name", "").endsWith(".apk")) {
+                    return new String[]{json.getString("tag_name"), asset.getString("browser_download_url")};
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return null;
+    }
+
+    /** github.com/…/releases/latest redirige vers …/releases/tag/v2.NN : la version se lit dans l'adresse. */
+    private static String[] latestFromWebsite() {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(RELEASES_PAGE + "/latest").openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setInstanceFollowRedirects(false);
+            conn.getResponseCode();
+            String location = conn.getHeaderField("Location");
+            int at = location != null ? location.lastIndexOf("/tag/") : -1;
+            if (at < 0) return null;
+            String tag = location.substring(at + 5);
+            if (!tag.matches("v[0-9.]+")) return null;
+            return new String[]{tag, RELEASES_PAGE + "/download/" + tag + "/CarLauncherFYT.apk"};
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     public static void downloadAndInstall(Context activityContext, ExecutorService executor, final String apkUrl) {
@@ -106,7 +122,13 @@ public class OtaUpdater {
                 context.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + context.getPackageName()))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                // Écran « sources inconnues » absent de certains autoradios : réglages de sécurité à la place.
+                try {
+                    context.startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception ignored) {
+                }
             }
             return;
         }

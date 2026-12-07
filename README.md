@@ -7,7 +7,7 @@ Launcher Android natif ultra-léger conçu spécifiquement pour les autoradios c
 - **Compatibilité** : `minSdk 24`, `targetSdk 33`, orientation paysage verrouillée.
 - **Vrai Launcher Android** : Déclaré avec `CATEGORY_HOME` + `CATEGORY_DEFAULT` (`launchMode="singleTask"`).
 - **Horloge & date en français** mises à jour en temps réel (`ACTION_TIME_TICK`).
-- **Lecteur intégré** : titre, pochette, progression, bouton lecture/pause qui reflète l’état réel. « Lecture » démarre l’app musique choisie (Apple Music, Spotify, musique Bluetooth…) sans l’ouvrir à la main.
+- **Lecteur intégré** : titre, pochette, progression, bouton lecture/pause qui reflète l’état réel. « Lecture » démarre l’app musique choisie (Apple Music, Spotify, musique Bluetooth…) en arrière-plan ; seul le bouton Musique du dock ouvre l’app.
 - **Son des touches** doux, réglable (activer, volume, adaptation au volume de la musique) dans Réglages (engrenage du dock).
 - **Démarrage automatique** au contact (application d’accueil + réception de `BOOT_COMPLETED`).
 - **Association par appui long** : Un clic normal ouvre l'application associée ; un appui long sur Navigation, Musique ou Téléphone ouvre la liste des applications installées (sauvegarde dans `SharedPreferences`).

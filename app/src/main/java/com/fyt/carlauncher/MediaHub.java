@@ -32,8 +32,7 @@ import java.util.List;
  * - Affiche titre / artiste / pochette / progression de l'app qui joue (via les sessions média).
  * - Le bouton lecture montre l'état réel : ▶ quand c'est en pause, ❚❚ quand ça joue.
  * - Si rien ne joue, « lecture » démarre directement l'app musique choisie (Apple Music, Spotify,
- *   musique Bluetooth…) sans que l'utilisateur ait à l'ouvrir. Si l'app refuse de démarrer en
- *   arrière-plan, elle est ouverte, la lecture est lancée, puis on revient à l'accueil.
+ *   musique Bluetooth…) en arrière-plan. L'app n'est jamais ouverte d'ici : c'est le rôle du dock.
  */
 final class MediaHub {
 
@@ -54,7 +53,7 @@ final class MediaHub {
     private final MediaSessionManager sessionManager;
     private final ComponentName listenerComponent;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    /** Handler séparé : la séquence « ouvrir l'app → lecture → retour » doit survivre à onPause. */
+    /** Handler séparé : l'attente du démarrage de la musique doit survivre à onPause. */
     private final Handler launchHandler = new Handler(Looper.getMainLooper());
 
     private final TextView tvSource, tvTitle, tvArtist;
@@ -396,7 +395,10 @@ final class MediaHub {
         else dispatchKey(KeyEvent.KEYCODE_MEDIA_NEXT);
     }
 
-    /** Démarre la musique sans que l'utilisateur ait à ouvrir l'app. */
+    /**
+     * Démarre la musique sans jamais ouvrir l'app (seul le bouton Musique du dock l'ouvre).
+     * Si l'app choisie ne répond pas en 4 s, on essaie la musique Bluetooth du téléphone connecté.
+     */
     private void startMusic() {
         final String pkg = musicPackage();
         renderPlaying(true);
@@ -405,54 +407,33 @@ final class MediaHub {
         } else {
             dispatchKey(KeyEvent.KEYCODE_MEDIA_PLAY);
         }
-        holdStateUntil = SystemClock.elapsedRealtime() + 12000;
-        launchHandler.removeCallbacksAndMessages(null);
-        launchHandler.postDelayed(() -> {
-            if (isSomethingPlaying()) return;
-            if (pkg != null) {
-                launchPlayAndReturn(pkg);
-            } else {
-                holdStateUntil = 0;
-                renderPlaying(false);
-                Toast.makeText(activity, R.string.music_no_app, Toast.LENGTH_LONG).show();
-            }
-        }, 1500);
-    }
-
-    /** Ouvre l'app, lance la lecture, puis revient à l'accueil dès que le son démarre (max 9 s). */
-    private void launchPlayAndReturn(final String pkg) {
-        final Context app = activity.getApplicationContext();
-        Toast.makeText(app, app.getString(R.string.music_starting, Apps.labelOf(app, pkg)), Toast.LENGTH_SHORT).show();
-        if (!Apps.launch(activity, pkg)) {
-            renderPlaying(false);
-            return;
-        }
+        holdStateUntil = SystemClock.elapsedRealtime() + 5000;
         final long startedAt = SystemClock.elapsedRealtime();
+        launchHandler.removeCallbacksAndMessages(null);
         launchHandler.postDelayed(new Runnable() {
-            boolean playSent;
-
             @Override
             public void run() {
-                long elapsed = SystemClock.elapsedRealtime() - startedAt;
-                if (isSomethingPlaying()) {
-                    Intent home = new Intent(app, MainActivity.class)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-                    app.startActivity(home);
+                if (isSomethingPlaying()) return;
+                if (SystemClock.elapsedRealtime() - startedAt < 4000) {
+                    launchHandler.postDelayed(this, 500);
                     return;
                 }
-                if (!playSent && elapsed >= 2000) {
-                    playSent = true;
-                    sendMediaButton(pkg, KeyEvent.KEYCODE_MEDIA_PLAY);
-                    dispatchKey(KeyEvent.KEYCODE_MEDIA_PLAY);
+                if (fyt.isReady() && fyt.isPhoneConnected() && !fyt.isInCall()) {
+                    holdStateUntil = SystemClock.elapsedRealtime() + 2500;
+                    fyt.startBluetoothMusic();
+                    return;
                 }
-                if (elapsed < 9000) launchHandler.postDelayed(this, 500);
-                else holdStateUntil = 0;
+                holdStateUntil = 0;
+                renderPlaying(false);
+                Toast.makeText(activity, pkg != null
+                        ? activity.getString(R.string.music_open_app, Apps.labelOf(activity, pkg))
+                        : activity.getString(R.string.music_no_app), Toast.LENGTH_LONG).show();
             }
-        }, 1500);
+        }, 1000);
     }
 
     private boolean isSomethingPlaying() {
-        if (audioManager != null && audioManager.isMusicActive()) return true;
+        if (fyt.btavPlaying || (audioManager != null && audioManager.isMusicActive())) return true;
         try {
             List<MediaController> list = sessionManager.getActiveSessions(listenerComponent);
             for (MediaController c : list) if (isPlaying(c.getPlaybackState())) return true;

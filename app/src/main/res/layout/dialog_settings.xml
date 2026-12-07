@@ -85,6 +85,11 @@
             android:textSize="12sp" />
 
         <TextView
+            android:id="@+id/btnCheckUpdate"
+            style="@style/SettingsRow"
+            android:text="@string/settings_check_update" />
+
+        <TextView
             android:id="@+id/btnMusicApp"
             style="@style/SettingsRow"
             android:text="@string/settings_music_app" />

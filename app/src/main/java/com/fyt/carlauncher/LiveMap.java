@@ -1,7 +1,6 @@
 package com.fyt.carlauncher;
 
 import android.Manifest;
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.location.Location;
@@ -12,13 +11,15 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
+import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.view.animation.LinearInterpolator;
 import android.widget.TextView;
 
 import org.osmdroid.util.GeoPoint;
+import org.osmdroid.util.TileSystem;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.Marker;
 
@@ -29,6 +30,8 @@ import org.osmdroid.views.overlay.Marker;
  * - Entre deux fix, la voiture glisse en continu (~30 i/s) vers l'endroit où elle sera au prochain fix
  *   (position GPS + vitesse × intervalle) : sans cette anticipation, elle était dessinée ~1 s en retard
  *   (≈15 m à 50 km/h), donc toujours décalée derrière la vraie voiture.
+ * - Zoom automatique : plus on roule vite, plus la carte montre loin devant ; en guidage, elle s'ouvre pour
+ *   montrer le prochain virage ~40 s avant, puis se rapproche à mesure qu'il arrive (voir desiredZoom).
  * - En guidage, la voiture est collée au tracé de l'itinéraire et orientée comme la route (voir Navigator.snapped).
  * - Vitesse affichée telle que mesurée à chaque fix (pas d'interpolation entre deux valeurs),
  *   0 à l'arrêt (hystérésis 3/5 km/h), « -- » si plus de signal GPS depuis 4 s.
@@ -44,9 +47,23 @@ final class LiveMap implements LocationListener {
     private static final float STOP_MOVING_KMH = 3f;     // en dessous, on repasse « à l'arrêt »
     private static final float MAX_ACCURACY_M = 30f;     // fix plus imprécis : ignoré pour la vitesse
     private static final long GPS_STALE_MS = 4000;
-    private static final long FRAME_MS = 33;
+    /** Un peu moins que 2 images d'écran (33 ms), pour ne pas en sauter une de plus à cause de l'arrondi. */
+    private static final long FRAME_MS = 28;
     /** Anticipation maximale (m) quand on prolonge en ligne droite hors guidage. */
-    private static final float MAX_LEAD_M = 35f;
+    private static final float MAX_LEAD_M = 60f;
+
+    // ---- Zoom automatique
+    private static final double MIN_AUTO_ZOOM = 14.0, MAX_AUTO_ZOOM = 17.5;
+    /** Route visible devant la voiture, en secondes de conduite. */
+    private static final double AHEAD_S = 25;
+    /** Le prochain virage est montré à partir de ce nombre de secondes avant d'y être. */
+    private static final double MANEUVER_AHEAD_S = 40;
+    /** Vitesse maximale du changement de zoom (niveaux par seconde). */
+    private static final double ZOOM_PER_S = 0.6;
+    /** Après un zoom au doigt, le zoom automatique attend ce délai. */
+    private static final long MANUAL_ZOOM_MS = 20_000;
+    /** Carte déplacée au doigt : retour automatique sur la voiture après ce délai, si elle roule. */
+    private static final long AUTO_RECENTER_MS = 12_000;
 
     /** Fournit la position collée au trajet (guidage) : {lat, lon, cap} ou null. */
     interface Snapper {
@@ -64,6 +81,7 @@ final class LiveMap implements LocationListener {
     private long statIntervalSumMs, statIntervalCount;
     private float statLastAccuracy = -1f, statLastSpeedKmh = -1f;
     private String statProvider = "aucun";
+    private long statFrameSumMs, statFrameCount;
 
     private final Activity activity;
     private final MapView map;
@@ -73,7 +91,19 @@ final class LiveMap implements LocationListener {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private Marker marker;
-    private ValueAnimator animator;
+    // Glissement en cours entre deux positions GPS
+    private boolean animating;
+    private double animFromLat, animFromLon, animToLat, animToLon;
+    private float animFromBearing, animBearingDelta;
+    private long animStartAt, animDurationMs;
+
+    // Zoom automatique
+    private final View navBanner;
+    private boolean navMode, zooming;
+    private double zoomShown;
+    private double zoomSpeedMs;
+    private double nextManeuverM = -1;
+    private long manualZoomUntil, lastTouchAt, lastUpAt;
     private boolean following = true;
     /** Abonné aux positions GPS. */
     private boolean started;
@@ -96,6 +126,7 @@ final class LiveMap implements LocationListener {
         this.map = map;
         this.tvSpeed = tvSpeed;
         this.btnRecenter = btnRecenter;
+        this.navBanner = activity.findViewById(R.id.navBanner);
         this.locationManager = (LocationManager) activity.getSystemService(Activity.LOCATION_SERVICE);
     }
 
@@ -136,8 +167,14 @@ final class LiveMap implements LocationListener {
 
             @Override
             public boolean onTouch(View v, MotionEvent e) {
+                long now = SystemClock.uptimeMillis();
+                lastTouchAt = now;
+                if (e.getPointerCount() > 1) manualZoomUntil = now + MANUAL_ZOOM_MS;   // zoom à deux doigts
+                handler.removeCallbacks(autoRecenter);
+                handler.postDelayed(autoRecenter, AUTO_RECENTER_MS);
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        if (now - lastUpAt < 350) manualZoomUntil = now + MANUAL_ZOOM_MS;   // double appui = zoom
                         downX = e.getX();
                         downY = e.getY();
                         break;
@@ -147,6 +184,9 @@ final class LiveMap implements LocationListener {
                                 && (Math.abs(e.getX() - downX) > slop || Math.abs(e.getY() - downY) > slop)) {
                             setFollowing(false);
                         }
+                        break;
+                    case MotionEvent.ACTION_UP:
+                        lastUpAt = now;
                         break;
                     default:
                         break;
@@ -179,11 +219,74 @@ final class LiveMap implements LocationListener {
         }
     }
 
-    /** Mode navigation : zoom rapproché et suivi de la voiture. */
+    /** Mode navigation : zoom réglé sur la vitesse et le prochain virage, et suivi de la voiture. */
     void setNavigationMode(boolean on) {
-        map.getController().setZoom(on ? 17.5 : DEFAULT_ZOOM);
+        navMode = on;
+        if (!on) nextManeuverM = -1;
+        if (Double.isNaN(desiredZoom())) map.getController().setZoom(DEFAULT_ZOOM);
         recenter();
     }
+
+    /** Distance (m) jusqu'au prochain virage du trajet, ou -1 si inconnue. */
+    void setNextManeuver(double meters) {
+        nextManeuverM = meters;
+    }
+
+    /**
+     * Zoom qui montre assez de route devant la voiture : AHEAD_S secondes à la vitesse actuelle.
+     * Virage proche : juste assez large pour le voir, donc de plus en plus rapproché en arrivant dessus.
+     * @return NaN tant que la carte n'est pas affichée ou qu'on n'a pas de position.
+     */
+    private double desiredZoom() {
+        int h = map.getHeight();
+        if (h <= 0 || !hasPosition) return Double.NaN;
+        double v = zoomSpeedMs;
+        double ahead = Math.max(navMode ? 220 : 450, v * AHEAD_S);
+        if (navMode && nextManeuverM >= 0 && nextManeuverM <= v * MANEUVER_AHEAD_S + 150) {
+            double min = Math.max(180, v * 10);
+            double max = Math.max(220, v * (MANEUVER_AHEAD_S + 5));
+            ahead = Math.max(min, Math.min(max, nextManeuverM * 1.25));
+        }
+        // Voiture à 72 % de la hauteur ; le bandeau de consigne cache le haut de la carte.
+        double px = h * 0.72;
+        if (navBanner != null && navBanner.getVisibility() == View.VISIBLE) px -= navBanner.getBottom();
+        px = Math.max(px, h * 0.35);
+        double zoom = Math.log(TileSystem.GroundResolution(shownLat, 0.0) * px / ahead) / Math.log(2);
+        return Math.max(MIN_AUTO_ZOOM, Math.min(MAX_AUTO_ZOOM, zoom));
+    }
+
+    /** Rapproche doucement le zoom affiché du zoom voulu (appelé à chaque image pendant le suivi). */
+    private void stepZoom(long dtMs) {
+        long now = SystemClock.uptimeMillis();
+        if (!following || now < manualZoomUntil || now - lastTouchAt < 1500) {
+            zooming = false;
+            return;
+        }
+        double target = desiredZoom();
+        if (Double.isNaN(target)) return;
+        double current = map.getZoomLevelDouble();
+        if (!zooming) {
+            if (Math.abs(target - current) < 0.2) return;   // petite variation de vitesse : la carte ne bouge pas
+            zooming = true;
+            zoomShown = current;
+        }
+        double max = ZOOM_PER_S * Math.min(dtMs, 100) / 1000.0;
+        zoomShown += Math.max(-max, Math.min(max, target - zoomShown));
+        boolean reached = Math.abs(target - zoomShown) < 0.01;
+        // Par petits pas : chaque changement de zoom refait la mise en page de la carte.
+        if (reached || Math.abs(zoomShown - current) >= 0.03) map.getController().setZoom(zoomShown);
+        if (reached) zooming = false;
+    }
+
+    /** Carte déplacée au doigt puis laissée là : sans ça, elle ne suivait plus la voiture. */
+    private final Runnable autoRecenter = new Runnable() {
+        @Override
+        public void run() {
+            if (!visible || following) return;
+            if (moving) recenter();
+            else handler.postDelayed(this, AUTO_RECENTER_MS);
+        }
+    };
 
     MapView map() {
         return map;
@@ -214,7 +317,7 @@ final class LiveMap implements LocationListener {
     /** Aperçu d'un trajet entier : on arrête de suivre la voiture, carte nord en haut (bouton recentrer visible). */
     void showOverview() {
         map.getController().stopAnimation(false);
-        if (animator != null) animator.cancel();
+        stopGlide();
         setFollowing(false);
         map.setMapOrientation(0f, false);
         if (hasPosition) marker.setRotation(-shownBearing);
@@ -224,6 +327,10 @@ final class LiveMap implements LocationListener {
     void recenter() {
         map.getController().stopAnimation(false);
         setFollowing(true);
+        manualZoomUntil = 0;
+        zooming = false;
+        double zoom = desiredZoom();
+        if (!Double.isNaN(zoom)) map.getController().setZoom(zoom);
         if (hasPosition) applyFrame(shownLat, shownLon, shownBearing);
     }
 
@@ -245,6 +352,8 @@ final class LiveMap implements LocationListener {
         subscribe();
         handler.removeCallbacks(staleWatchdog);
         handler.post(staleWatchdog);
+        handler.removeCallbacks(autoRecenter);
+        if (!following) handler.postDelayed(autoRecenter, AUTO_RECENTER_MS);
     }
 
     /**
@@ -281,7 +390,8 @@ final class LiveMap implements LocationListener {
         map.onPause();
         visible = false;
         handler.removeCallbacks(staleWatchdog);
-        if (animator != null) animator.cancel();
+        handler.removeCallbacks(autoRecenter);
+        stopGlide();
         if (keepGps) return;
         started = false;
         if (locationManager != null) {
@@ -345,6 +455,8 @@ final class LiveMap implements LocationListener {
         float targetSpeed = gps ? filteredSpeedKmh(loc) : -1f;
         // Vitesse affichée immédiatement, telle que mesurée (plus d'interpolation sur 1 s).
         showSpeed(targetSpeed);
+        // Vitesse lissée pour le zoom : un coup de frein bref ne fait pas zoomer la carte.
+        if (targetSpeed >= 0) zoomSpeedMs += 0.35 * (targetSpeed / 3.6 - zoomSpeedMs);
 
         long dtMs = (loc.getElapsedRealtimeNanos() - lastFix.getElapsedRealtimeNanos()) / 1_000_000L;
 
@@ -399,6 +511,7 @@ final class LiveMap implements LocationListener {
         float[] jump = new float[1];
         Location.distanceBetween(shownLat, shownLon, toLat, toLon, jump);
         if (dtMs <= 0 || dtMs > 5000 || jump[0] > 500f) {
+            stopGlide();
             applyFrame(toLat, toLon, toBearing);
             return;
         }
@@ -431,6 +544,10 @@ final class LiveMap implements LocationListener {
                 + " avec cap=" + (statFixes > 0 ? statWithBearing * pct / statFixes : 0) + "%"
                 + " avec vitesse=" + (statFixes > 0 ? statWithSpeed * pct / statFixes : 0) + "%"
                 + " collé au trajet=" + statSnapped
+                + " images/s=" + (statFrameSumMs > 0 ? 1000 * statFrameCount / statFrameSumMs : 0)
+                + " échelle animations=" + Settings.Global.getFloat(activity.getContentResolver(),
+                        Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+                + " zoom=" + String.format(java.util.Locale.ROOT, "%.1f", map.getZoomLevelDouble())
                 + " suivi=" + following + " orientation carte=" + Math.round(map.getMapOrientation()) + "°";
     }
 
@@ -465,27 +582,53 @@ final class LiveMap implements LocationListener {
         if (following) map.getController().setCenter(new GeoPoint(shownLat, shownLon));
     }
 
-    private void animateTo(final double toLat, final double toLon, float toBearing, long durationMs) {
-        if (animator != null) animator.cancel();
-        final double fromLat = shownLat, fromLon = shownLon;
-        final float fromBearing = shownBearing;
-        final float bearingDelta = shortestAngle(fromBearing, toBearing);
-
+    /**
+     * Glissement vers la prochaine position, image par image avec Choreographer et non ValueAnimator :
+     * si les animations sont désactivées dans les options Android de l'autoradio, ValueAnimator saute
+     * directement à la fin et la carte n'avance qu'une fois par seconde.
+     */
+    private void animateTo(double toLat, double toLon, float toBearing, long durationMs) {
+        animFromLat = shownLat;
+        animFromLon = shownLon;
+        animToLat = toLat;
+        animToLon = toLon;
+        animFromBearing = shownBearing;
+        animBearingDelta = shortestAngle(shownBearing, toBearing);
+        animStartAt = SystemClock.uptimeMillis();
         // Légèrement plus long que l'intervalle entre fix : la voiture ne marque jamais d'arrêt.
-        animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(Math.min(1600, durationMs + 120));
-        animator.setInterpolator(new LinearInterpolator());
-        animator.addUpdateListener(a -> {
-            float f = (float) a.getAnimatedValue();
-            long t = SystemClock.uptimeMillis();
-            if (f < 1f && t - lastFrameAt < FRAME_MS) return;
-            lastFrameAt = t;
-            applyFrame(fromLat + (toLat - fromLat) * f,
-                    fromLon + (toLon - fromLon) * f,
-                    fromBearing + bearingDelta * f);
-        });
-        animator.start();
+        animDurationMs = Math.min(1600, durationMs + 120);
+        if (!animating) {
+            animating = true;
+            lastFrameAt = animStartAt;
+            Choreographer.getInstance().postFrameCallback(glide);
+        }
     }
+
+    private void stopGlide() {
+        animating = false;
+        Choreographer.getInstance().removeFrameCallback(glide);
+    }
+
+    private final Choreographer.FrameCallback glide = new Choreographer.FrameCallback() {
+        @Override
+        public void doFrame(long frameTimeNanos) {
+            if (!animating) return;
+            long t = SystemClock.uptimeMillis();
+            float f = Math.min(1f, (t - animStartAt) / (float) animDurationMs);
+            long dt = t - lastFrameAt;
+            if (f >= 1f || dt >= FRAME_MS) {
+                lastFrameAt = t;
+                statFrameSumMs += dt;
+                statFrameCount++;
+                stepZoom(dt);
+                applyFrame(animFromLat + (animToLat - animFromLat) * f,
+                        animFromLon + (animToLon - animFromLon) * f,
+                        animFromBearing + animBearingDelta * f);
+            }
+            if (f < 1f) Choreographer.getInstance().postFrameCallback(this);
+            else animating = false;
+        }
+    };
 
     private void applyFrame(double lat, double lon, float bearing) {
         shownLat = lat;

@@ -16,6 +16,7 @@ final class SettingsDialog {
         void openAndroidSettings();
         void showDiagnostics();
         void testVoice();
+        void checkUpdate();
     }
 
     private SettingsDialog() {}
@@ -80,6 +81,13 @@ final class SettingsDialog {
         root.findViewById(R.id.btnVoiceTest).setOnClickListener(v -> {
             sound.play();
             actions.testVoice();
+        });
+        android.widget.TextView btnUpdate = root.findViewById(R.id.btnCheckUpdate);
+        btnUpdate.setText(activity.getString(R.string.settings_check_update, BuildConfig.VERSION_NAME));
+        btnUpdate.setOnClickListener(v -> {
+            sound.play();
+            dialog.dismiss();
+            actions.checkUpdate();
         });
         root.findViewById(R.id.btnDiagnostics).setOnClickListener(v -> {
             sound.play();

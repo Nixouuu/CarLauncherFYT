@@ -164,7 +164,8 @@ public class MainActivity extends Activity {
         File base = new File(getCacheDir(), "osmdroid");
         cfg.setOsmdroidBasePath(base);
         cfg.setOsmdroidTileCache(new File(base, "tiles"));
-        cfg.setTileDownloadThreads((short) 2);   // politique d’usage des tuiles OSM : 2 connexions max
+        // Stadia : 4 tuiles à la fois pour suivre à haute vitesse. OSM : 2 connexions max (politique d'usage).
+        cfg.setTileDownloadThreads((short) (StadiaApi.hasKey() ? 4 : 2));
         cfg.setTileFileSystemCacheMaxBytes(300L * 1024 * 1024);
         cfg.setTileFileSystemCacheTrimBytes(250L * 1024 * 1024);
     }
@@ -202,8 +203,7 @@ public class MainActivity extends Activity {
         onTap(R.id.btnPrev, mediaHub::previous);
         onTap(R.id.btnNext, mediaHub::next);
         onTap(R.id.btnEnableMediaAccess, mediaHub::openNotificationAccessSettings);
-        onTap(R.id.cardMusicPanel, this::openMusicApp);
-        onLongTap(R.id.cardMusicPanel, () -> openAppPicker(MediaHub.SLOT_MUSIC, music));
+        // La carte et la pochette n'ouvrent rien : seul le bouton Musique du dock ouvre l'app.
 
         // Dock
         onTap(R.id.dockNav, placeSearch::open);                         // navigation intégrée
@@ -275,6 +275,7 @@ public class MainActivity extends Activity {
             @Override public void openHomeChooser() { MainActivity.this.openHomeChooser(); }
             @Override public void openAndroidSettings() { MainActivity.this.openAndroidSettings(); }
             @Override public void showDiagnostics() { MainActivity.this.showDiagnostics(); }
+            @Override public void checkUpdate() { checkOtaNow(); }
             @Override public void testVoice() { navigator.testVoice(); }
         });
     }
@@ -380,8 +381,7 @@ public class MainActivity extends Activity {
             @Override
             public void onUpdateAvailable(String latestTag, String downloadUrl) {
                 if (isFinishing() || isDestroyed()) return;
-                pendingUpdateUrl = downloadUrl;
-                btnOtaUpdate.setVisibility(View.VISIBLE);
+                showUpdateButton(downloadUrl);
             }
 
             @Override
@@ -389,6 +389,40 @@ public class MainActivity extends Activity {
                 // Prochain essai dans OTA_RETRY_MS au lieu de 30 min.
                 lastOtaCheckAt = android.os.SystemClock.elapsedRealtime() - OTA_CHECK_INTERVAL_MS + OTA_RETRY_MS;
                 if (lastOtaCheckAt == 0) lastOtaCheckAt = -1;
+            }
+        });
+    }
+
+    private void showUpdateButton(String downloadUrl) {
+        pendingUpdateUrl = downloadUrl;
+        btnOtaUpdate.setVisibility(View.VISIBLE);
+    }
+
+    /** Réglages › Vérifier les mises à jour : réponse toujours affichée, installation proposée tout de suite. */
+    private void checkOtaNow() {
+        Toast.makeText(this, R.string.update_checking, Toast.LENGTH_SHORT).show();
+        OtaUpdater.checkForUpdate(this, executor, new OtaUpdater.UpdateCallback() {
+            @Override
+            public void onUpdateAvailable(String latestTag, String downloadUrl) {
+                if (isFinishing() || isDestroyed()) return;
+                showUpdateButton(downloadUrl);
+                if (dialogOpen()) return;
+                openDialog = new AlertDialog.Builder(MainActivity.this, R.style.CarDialogTheme)
+                        .setTitle(getString(R.string.update_found, latestTag))
+                        .setPositiveButton(R.string.update_install, (d, w) ->
+                                OtaUpdater.downloadAndInstall(MainActivity.this, executor, downloadUrl))
+                        .setNegativeButton(R.string.update_later, null)
+                        .show();
+            }
+
+            @Override
+            public void onUpToDate() {
+                Toast.makeText(getApplicationContext(), R.string.update_none, Toast.LENGTH_LONG).show();
+            }
+
+            @Override
+            public void onCheckFailed() {
+                Toast.makeText(getApplicationContext(), R.string.update_check_failed, Toast.LENGTH_LONG).show();
             }
         });
     }

@@ -112,20 +112,26 @@ final class DiagReport {
         bt.addListener(code -> {
             if (code != FytBt.U_PHONE_STATE) return;
             boolean inCall = bt.isInCall();
-            if (wasInCall[0] && !inCall
-                    && SystemClock.elapsedRealtime() - lastCallReportAt > MIN_CALL_REPORT_INTERVAL_MS) {
-                SharedPreferences prefs = app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE);
-                String key = KEY_CALL_REPORTS + versionCode(app);
-                int sent = prefs.getInt(key, 0);
-                if (sent < MAX_CALL_REPORTS_PER_VERSION) {
-                    lastCallReportAt = SystemClock.elapsedRealtime();
-                    prefs.edit().putInt(key, sent + 1).apply();
-                    // Petit délai : les dernières mises à jour FYT de l'appel arrivent juste après.
-                    MAIN.postDelayed(() -> send(app, "fin d'appel", null), 3000);
-                }
+            // Délai : le Bluetooth peut couper en plein appel puis revenir, ce n'est alors pas une fin d'appel.
+            if (wasInCall[0] && !inCall) {
+                MAIN.postDelayed(() -> {
+                    if (!bt.isInCall()) sendCallReport(app);
+                }, FytBt.CALL_DROP_GRACE_MS + 1000);
             }
             wasInCall[0] = inCall;
         });
+    }
+
+    private static void sendCallReport(Context app) {
+        long now = SystemClock.elapsedRealtime();
+        if (lastCallReportAt != 0 && now - lastCallReportAt <= MIN_CALL_REPORT_INTERVAL_MS) return;
+        SharedPreferences prefs = app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE);
+        String key = KEY_CALL_REPORTS + versionCode(app);
+        int sent = prefs.getInt(key, 0);
+        if (sent >= MAX_CALL_REPORTS_PER_VERSION) return;
+        lastCallReportAt = now;
+        prefs.edit().putInt(key, sent + 1).apply();
+        send(app, "fin d'appel", null);
     }
 
     private static void autoSendForVersion(final Context app) {
@@ -377,7 +383,11 @@ final class DiagReport {
         return sb.toString();
     }
 
-    /** getprop filtré : FYT, Bluetooth, audio, micro. Jamais de numéro de série, MAC ou IMEI. */
+    /**
+     * getprop filtré : FYT, Bluetooth, audio, micro. Jamais de numéro de série, MAC, IMEI ni téléphone
+     * (sys.btphone.number contient le dernier numéro en clair). Par sécurité, toute suite de 7 chiffres
+     * ou plus, même séparés par des espaces, points, tirets ou parenthèses, est aussi masquée.
+     */
     private static String props() {
         StringBuilder sb = new StringBuilder();
         Process p = null;
@@ -388,11 +398,11 @@ final class DiagReport {
             int n = 0;
             while ((line = r.readLine()) != null && n < 400) {
                 String l = line.toLowerCase(Locale.ROOT);
-                if (l.matches(".*(serial|mac|imei|addr|ssid|password|psk|token|key|gsm\\.|iccid|account|\\.name\\]).*")) {
+                if (l.matches(".*(number|btphone|callerid|contact|serial|mac|imei|addr|ssid|password|psk|token|key|gsm\\.|iccid|account|\\.name\\]).*")) {
                     continue;
                 }
                 if (l.matches(".*(fyt|syu|uis|unisoc|sprd|platform|bt|blue|audio|mic|hfp|sco|voice|codec|ro\\.build\\.|ro\\.product\\.|customer|mcu|car).*")) {
-                    sb.append(line).append('\n');
+                    sb.append(line.replaceAll("\\+?\\d(?:[ ().-]{0,2}\\d){6,}", "<chiffres>")).append('\n');
                     n++;
                 }
             }

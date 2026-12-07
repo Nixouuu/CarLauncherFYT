@@ -40,7 +40,7 @@ public class CallActivity extends Activity implements FytBt.Listener {
             if (!bt.isInCall()) {
                 // Appel terminé pendant que l'écran était caché (retour à l'accueil) : on le ferme quand même.
                 CallActivity a = current != null ? current.get() : null;
-                if (a != null && !visible && !a.isFinishing()) a.finish();
+                if (a != null && !visible && !a.isFinishing() && !bt.isCallDropped()) a.finish();
                 return;
             }
             // On ouvre à chaque nouvel appel ou changement d'état (sonnerie → en ligne), pas à chaque
@@ -229,9 +229,10 @@ public class CallActivity extends Activity implements FytBt.Listener {
     }
 
     private void finishSoon() {
-        handler.removeCallbacks(ticker);
+        // Bluetooth coupé en plein appel : on laisse l'écran ouvert le temps que l'appel revienne.
+        // Le ticker continue : il rappelle cette méthode chaque seconde jusqu'à la fermeture.
         handler.postDelayed(() -> {
-            if (!bt.isInCall() && !isFinishing()) {
+            if (!bt.isInCall() && !bt.isCallDropped() && !isFinishing()) {
                 finish();
                 overridePendingTransition(0, 0);
             }

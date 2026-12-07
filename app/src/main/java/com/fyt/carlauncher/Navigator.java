@@ -138,6 +138,7 @@ final class Navigator {
         routeSeq++;
         routing = false;
         ensureTts();
+        liveMap.setNextManeuver(-1);
         active = true;
         banner.setVisibility(View.VISIBLE);
         bottomBar.setVisibility(View.VISIBLE);
@@ -368,7 +369,10 @@ final class Navigator {
                 requestRoute(loc, false);
                 rerouteIntervalMs = Math.min(REROUTE_MAX_INTERVAL_MS, rerouteIntervalMs * 2);
             }
-            if (offRouteCount >= 2) return;   // consignes de l'ancien trajet fausses : on attend le nouveau
+            if (offRouteCount >= 2) {
+                liveMap.setNextManeuver(-1);
+                return;   // consignes de l'ancien trajet fausses : on attend le nouveau
+            }
         } else {
             offRouteCount = 0;
             rerouteIntervalMs = REROUTE_MIN_INTERVAL_MS;
@@ -385,6 +389,7 @@ final class Navigator {
             map.postDelayed(stopAfterArrival, 6000);
             route = null;
             onRoute = false;
+            liveMap.setNextManeuver(-1);
             active = false;   // plus de recalcul ni de nouvelle demande d'itinéraire après l'arrivée
             clearDestination();
             return;
@@ -402,6 +407,8 @@ final class Navigator {
         StadiaApi.Maneuver m = route.maneuvers.get(next);
         int idx = Math.min(m.beginIndex, cumulative.length - 1);
         double toManeuver = Math.max(0, cumulative[idx] - along);
+
+        liveMap.setNextManeuver(toManeuver);   // la carte s'ouvre pour montrer le virage à l'avance
 
         tvInstruction.setText(m.instruction);
         tvDistance.setText(formatDistance(toManeuver));

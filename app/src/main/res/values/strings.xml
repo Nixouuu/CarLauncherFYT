@@ -23,12 +23,19 @@
     <string name="speed_none">--</string>
     <string name="update_available">MÀJ</string>
     <string name="update_downloading">Téléchargement de la mise à jour…</string>
+    <string name="update_checking">Recherche d\'une mise à jour…</string>
+    <string name="update_found">Nouvelle version %1$s</string>
+    <string name="update_install">Installer</string>
+    <string name="update_later">Plus tard</string>
+    <string name="update_none">CarLauncher est à jour.</string>
+    <string name="update_check_failed">Vérification impossible : pas d\'Internet ?</string>
+    <string name="settings_check_update">Vérifier les mises à jour (version %1$s)</string>
     <string name="update_failed">Échec du téléchargement de la mise à jour.</string>
     <string name="update_allow_install">Autorisez l\'installation d\'applications pour CarLauncher, puis réessayez.</string>
     <string name="map_attribution">© les contributeurs d’OpenStreetMap</string>
     <string name="recenter">Recentrer</string>
-    <string name="music_starting">Démarrage de %1$s…</string>
-    <string name="music_no_app">Appui long sur la carte musique pour choisir l\'application.</string>
+    <string name="music_open_app">%1$s ne répond pas. Ouvrez-la avec le bouton Musique à gauche.</string>
+    <string name="music_no_app">Appui long sur le bouton Musique à gauche pour choisir l\'application.</string>
 
     <!-- Réglages du launcher -->
     <string name="settings_sound_section">Son des touches</string>

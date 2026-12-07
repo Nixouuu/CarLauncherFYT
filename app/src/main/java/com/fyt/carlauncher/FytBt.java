@@ -107,6 +107,14 @@ final class FytBt {
     /** Augmente à chaque nouvel appel (entrant ou sortant) : sert à l'écran d'appel à repartir de zéro. */
     int callId;
     private boolean resetBookOnNextEntry;
+    /** Répertoire à redemander : au démarrage et après chaque reconnexion du téléphone. */
+    private boolean bookSyncNeeded = true;
+    private int bookSyncTries;
+    /** Nom du téléphone à qui appartiennent les contacts en mémoire. */
+    private String contactsOwner;
+    /** Bluetooth coupé en plein appel : s'il revient avant cet instant, c'est le même appel qui continue. */
+    private long dropUntil;
+    static final long CALL_DROP_GRACE_MS = 8000;
     String phoneName, callNumber;
     int talkSeconds;
     long callStartedAt;
@@ -390,18 +398,37 @@ final class FytBt {
                     boolean wasInCall = isInCall();
                     int previous = phoneState;
                     phoneState = i0;
-                    if (i0 == PHONE_TALK && previous != PHONE_TALK) callStartedAt = SystemClock.elapsedRealtime();
-                    if (isInCall() && !wasInCall) callId++;
+                    boolean resumed = isInCall() && !wasInCall && isCallDropped();
+                    if (i0 == PHONE_DISCONNECTED && wasInCall) {
+                        dropUntil = SystemClock.elapsedRealtime() + CALL_DROP_GRACE_MS;
+                    } else if (isInCall()) {
+                        dropUntil = 0;
+                    }
+                    if (i0 == PHONE_TALK && previous != PHONE_TALK && !resumed) {
+                        callStartedAt = SystemClock.elapsedRealtime();
+                    }
+                    if (isInCall() && !wasInCall && !resumed) callId++;
                     if (!isInCall()) {
                         talkSeconds = 0;
                         audioOnPhone = false;
                     }
-                    // Téléphone déconnecté : ses contacts ne doivent pas rester mélangés à ceux du suivant.
-                    if (i0 == PHONE_DISCONNECTED && previous >= PHONE_CONNECTED) contacts.clear();
+                    // Déconnexion : on garde les contacts (le même téléphone revient presque toujours) et on les
+                    // redemande à la reconnexion. Un autre téléphone les efface (voir U_PHONE_NAME).
+                    if (i0 == PHONE_DISCONNECTED) {
+                        bookSyncNeeded = true;
+                        bookSyncTries = 0;
+                    } else if (i0 == PHONE_CONNECTED && bookSyncNeeded) {
+                        main.removeCallbacks(bookSync);
+                        main.postDelayed(bookSync, BOOK_SYNC_DELAY_MS);
+                    }
                 }
                 break;
             case U_PHONE_NAME:
                 phoneName = pickString(strs);
+                if (phoneName != null) {
+                    if (contactsOwner != null && !contactsOwner.equals(phoneName)) contacts.clear();
+                    contactsOwner = phoneName;
+                }
                 break;
             case U_PHONE_NUMBER:
                 callNumber = pickString(strs);
@@ -479,6 +506,11 @@ final class FytBt {
         return phoneState >= PHONE_CONNECTED && phoneState <= PHONE_TALK;
     }
 
+    /** Vrai pendant les quelques secondes où un appel coupé par le Bluetooth peut encore reprendre. */
+    boolean isCallDropped() {
+        return SystemClock.elapsedRealtime() < dropUntil;
+    }
+
     boolean isInCall() {
         return phoneState == PHONE_DIAL || phoneState == PHONE_RING || phoneState == PHONE_TALK;
     }
@@ -538,9 +570,26 @@ final class FytBt {
      */
     boolean downloadContacts() {
         boolean ok = cmd(btModule, C_DOWNLOAD_BOOK, null, null);
-        if (ok) resetBookOnNextEntry = true;
+        if (ok) {
+            resetBookOnNextEntry = true;
+            bookSyncNeeded = false;
+        }
         return ok;
     }
+
+    private static final long BOOK_SYNC_DELAY_MS = 6000, BOOK_SYNC_RETRY_MS = 45_000;
+
+    /** Synchronisation automatique ; redemandée une fois si aucune fiche n'est arrivée. */
+    private final Runnable bookSync = new Runnable() {
+        @Override
+        public void run() {
+            if (phoneState != PHONE_CONNECTED) return;   // en appel : refait au retour à l'état « connecté »
+            boolean unanswered = resetBookOnNextEntry && bookSyncTries > 0;
+            if ((!bookSyncNeeded && !unanswered) || bookSyncTries >= 2) return;
+            bookSyncTries++;
+            if (downloadContacts()) main.postDelayed(this, BOOK_SYNC_RETRY_MS);
+        }
+    };
 
     boolean btavPlay() { return cmd(btModule, C_BTAV_PLAY, null, null); }
 
