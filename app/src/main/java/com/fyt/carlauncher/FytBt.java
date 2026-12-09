@@ -381,6 +381,11 @@ final class FytBt {
         return sb.toString();
     }
 
+    /** Vrai si le service FYT fournit ce module (1 = radio, 4 = son, 7 = bus de la voiture). */
+    boolean hasModule(int id) {
+        return toolkit != null && getModule(id) != null;
+    }
+
     private static boolean unregister(IBinder module, int code, Binder cb) {
         Parcel data = Parcel.obtain();
         try {

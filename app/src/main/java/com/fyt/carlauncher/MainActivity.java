@@ -518,7 +518,7 @@ public class MainActivity extends Activity {
     private void showDiagnostics() {
         if (dialogOpen()) return;
         TextView text = new TextView(this);
-        text.setText(navigator.voiceStatus() + "\n" + liveMap.stats() + "\n" + fyt.dump());
+        text.setText("CE QUE LA RADIO PERMET\n\n" + DeviceInfo.capabilities(this) + "\nJOURNAL TECHNIQUE\n\n" + navigator.voiceStatus() + "\n" + liveMap.stats() + "\n" + fyt.dump());
         text.setTextColor(0xFFFFFFFF);
         text.setTextSize(12);
         text.setTypeface(android.graphics.Typeface.MONOSPACE);

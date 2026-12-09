@@ -17,6 +17,7 @@ import android.hardware.SensorManager;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.location.LocationManager;
+import android.net.Uri;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -66,6 +67,80 @@ final class DeviceInfo {
 
     static boolean isKnownApp(String pkg) {
         return KNOWN_APPS.contains(pkg);
+    }
+
+    // ---------------------------------------------------------------- possibilités
+
+    /** Écrans d'origine de la radio : paquet, nom affiché. */
+    private static final String[][] FYT_SCREENS = {
+            {"com.syu.eq", "Égaliseur"}, {"com.syu.carradio", "Radio"}, {"com.syu.radio", "Radio (autre version)"},
+            {"com.syu.bt", "Bluetooth"}, {"com.syu.music", "Musique"}, {"com.syu.video", "Vidéo"},
+            {"com.syu.av", "Entrée AV"}, {"com.syu.steer", "Boutons du volant"}, {"com.syu.canbus", "Infos de l'auto"},
+            {"com.syu.frontvideo", "Caméra avant"}, {"com.syu.settings", "Réglages de la radio"},
+    };
+
+    /**
+     * Résumé de ce que le launcher peut faire sur cet appareil. Vérifie seulement ce qui est présent ou autorisé :
+     * rien n'est ouvert ni modifié, donc « OUI » veut dire accessible, pas encore testé.
+     */
+    static String capabilities(Context app) {
+        StringBuilder sb = new StringBuilder();
+        try {
+            PackageManager pm = app.getPackageManager();
+            FytBt fyt = FytBt.get(app);
+            sb.append("Contrôle de la radio\n");
+            can(sb, "Appels et musique Bluetooth", fyt.isReady());
+            can(sb, "Volume et son de la radio", fyt.hasModule(4));
+            can(sb, "Radio AM/FM dans le launcher", fyt.hasModule(1));
+            can(sb, "Infos de l'auto (portes, marche arrière…) si branchées", fyt.hasModule(7));
+
+            sb.append("\nÉcrans d'origine que le launcher peut ouvrir\n");
+            for (String[] s : FYT_SCREENS) {
+                if (isSystem(app, s[0])) can(sb, s[1], pm.getLaunchIntentForPackage(s[0]) != null);
+            }
+
+            sb.append("\nAndroid\n");
+            can(sb, "Position et vitesse GPS", app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                    == PackageManager.PERMISSION_GRANTED);
+            String listeners = Settings.Secure.getString(app.getContentResolver(), "enabled_notification_listeners");
+            can(sb, "Contrôle des apps de musique et consignes Waze",
+                    listeners != null && listeners.contains(app.getPackageName()));
+            if (Build.VERSION.SDK_INT >= 26) can(sb, "Installer ses mises à jour", pm.canRequestPackageInstalls());
+            ResolveInfo home = pm.resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                    PackageManager.MATCH_DEFAULT_ONLY);
+            can(sb, "Écran d'accueil par défaut", home != null && home.activityInfo != null
+                    && app.getPackageName().equals(home.activityInfo.packageName));
+            grantable(sb, app, "Régler la luminosité", Settings.System.canWrite(app), Settings.ACTION_MANAGE_WRITE_SETTINGS);
+            grantable(sb, app, "Afficher un bouton par-dessus les autres apps", Settings.canDrawOverlays(app),
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+            can(sb, "Vidéo ou carte en petite fenêtre (PiP)", pm.hasSystemFeature("android.software.picture_in_picture"));
+            can(sb, "Apps en fenêtres libres", pm.hasSystemFeature("android.software.freeform_window_management"));
+            can(sb, "Débogage depuis un PC (ADB) activé",
+                    Settings.Global.getInt(app.getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1);
+            can(sb, "Accès root (modifier le système)", hasSu());
+        } catch (Throwable t) {
+            sb.append("erreur : ").append(t.getClass().getSimpleName()).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private static void can(StringBuilder sb, String what, boolean yes) {
+        sb.append(yes ? "  OUI  " : "  NON  ").append(what).append('\n');
+    }
+
+    /** Droit que l'utilisateur peut accorder dans un écran Android, si cet écran existe sur l'appareil. */
+    private static void grantable(StringBuilder sb, Context app, String what, boolean granted, String settingsAction) {
+        boolean possible = granted || app.getPackageManager().resolveActivity(
+                new Intent(settingsAction, Uri.parse("package:" + app.getPackageName())), 0) != null;
+        can(sb, what + (possible && !granted ? " (autorisation à ajouter)" : ""), possible);
+    }
+
+    /** Présence du programme « su » seulement : il n'est jamais lancé. */
+    private static boolean hasSu() {
+        for (String dir : new String[]{"/system/bin/", "/system/xbin/", "/sbin/", "/vendor/bin/", "/su/bin/"}) {
+            if (new File(dir + "su").exists()) return true;
+        }
+        return false;
     }
 
     /** Matériel, performances, réglages et droits. À appeler hors du thread principal. */

@@ -232,6 +232,8 @@ final class DiagReport {
         StringBuilder sb = new StringBuilder();
         sb.append("Rapport envoyé automatiquement par CarLauncher FYT (").append(reason).append(").\n\n");
 
+        sb.append("## Ce que la radio permet\n```\n").append(DeviceInfo.capabilities(app)).append("```\n\n");
+
         sb.append("## Appareil\n```\n");
         sb.append("Version app : ").append(versionName(app)).append(" (").append(versionCode(app)).append(")\n");
         sb.append("Fabricant/modèle : ").append(Build.MANUFACTURER).append(" / ").append(Build.MODEL)
