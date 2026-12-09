@@ -295,7 +295,7 @@ final class FytBt {
         }
     }
 
-    private void register(IBinder module, int code, Binder cb) {
+    private boolean register(IBinder module, int code, Binder cb) {
         Parcel data = Parcel.obtain();
         try {
             data.writeInterfaceToken(D_MODULE);
@@ -303,8 +303,94 @@ final class FytBt {
             data.writeInt(code);
             data.writeInt(1);   // 1 = envoyer tout de suite la valeur actuelle
             module.transact(T_REGISTER, data, null, IBinder.FLAG_ONEWAY);
+            return true;
         } catch (Exception e) {
             note("register(" + code + ") : " + e.getClass().getSimpleName());
+            return false;
+        } finally {
+            data.recycle();
+        }
+    }
+
+    // ---------------------------------------------------------------- exploration (diagnostic)
+
+    private static final int PROBE_MODULES = 20, PROBE_CODES = 120;
+    /** Modules écoutés : principal, radio, son, bus de la voiture (CAN). Le Bluetooth a déjà son journal. */
+    private static final int[] PROBE_LISTEN = {M_MAIN, 1, M_SOUND, 7};
+
+    /** Reçoit les valeurs d'un module : nombres seulement, les textes sont comptés mais jamais gardés. */
+    private static final class ProbeCallback extends Binder {
+        final Map<Integer, String> values = new java.util.concurrent.ConcurrentSkipListMap<>();
+
+        ProbeCallback() {
+            attachInterface(null, D_CALLBACK);
+        }
+
+        @Override
+        protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws android.os.RemoteException {
+            if (code != T_UPDATE) return super.onTransact(code, data, reply, flags);
+            try {
+                data.enforceInterface(D_CALLBACK);
+                int u = data.readInt();
+                int[] ints = data.createIntArray();
+                float[] floats = data.createFloatArray();
+                String[] strs = data.createStringArray();
+                String v = ints == null ? "" : Arrays.toString(ints.length > 6 ? Arrays.copyOf(ints, 6) : ints);
+                if (ints != null && ints.length > 6) v += " (" + ints.length + " nombres)";
+                if (floats != null) v += " décimaux=" + floats.length;
+                if (strs != null) v += " textes=" + strs.length;
+                values.put(u, v.trim());
+            } catch (Exception ignored) {
+            }
+            return true;
+        }
+    }
+
+    /**
+     * Liste les modules FYT présents et les valeurs qu'ils publient, pour savoir ce que l'autoradio permet.
+     * Écoute seulement : aucune commande n'est envoyée. Dure quelques secondes : hors du thread principal.
+     */
+    String probe() {
+        if (!isReady()) return "service FYT non connecté\n";
+        if (isInCall()) return "appel en cours : exploration sautée\n";
+        StringBuilder sb = new StringBuilder("Modules présents :");
+        for (int i = 0; i < PROBE_MODULES; i++) if (getModule(i) != null) sb.append(' ').append(i);
+        sb.append('\n');
+        for (int id : PROBE_LISTEN) {
+            IBinder module = getModule(id);
+            if (module == null) continue;
+            ProbeCallback cb = new ProbeCallback();
+            int registered = 0;
+            try {
+                // Petites pauses : ne pas saturer le service qui gère aussi le son et les boutons.
+                while (registered < PROBE_CODES && register(module, registered, cb)) {
+                    registered++;
+                    Thread.sleep(5);
+                }
+                Thread.sleep(700);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                for (int code = 0; code < registered; code++) if (!unregister(module, code, cb)) break;
+            }
+            sb.append("Module ").append(id).append(" (").append(cb.values.size()).append(" valeurs)\n");
+            for (Map.Entry<Integer, String> e : new ArrayList<>(cb.values.entrySet())) {
+                sb.append("  ").append(e.getKey()).append(" = ").append(e.getValue()).append('\n');
+            }
+        }
+        return sb.toString();
+    }
+
+    private static boolean unregister(IBinder module, int code, Binder cb) {
+        Parcel data = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(D_MODULE);
+            data.writeStrongBinder(cb);
+            data.writeInt(code);
+            module.transact(T_UNREGISTER, data, null, IBinder.FLAG_ONEWAY);
+            return true;
+        } catch (Exception e) {
+            return false;
         } finally {
             data.recycle();
         }

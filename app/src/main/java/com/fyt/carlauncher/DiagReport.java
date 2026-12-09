@@ -44,10 +44,13 @@ import java.util.function.Supplier;
  * Envois automatiques :
  *  - une fois par version installée, ~90 s après le démarrage (le temps que Bluetooth et GPS s'initialisent) ;
  *  - à la fin de chaque appel (au plus un toutes les 5 min), pour comprendre ce qui bloque pendant les appels.
+ *  - au démarrage qui suit un plantage de l'app (au plus 3 par version).
+ * Les rapports de démarrage et manuels ont aussi la fiche technique complète, en commentaires de l'issue.
  * Envoi manuel : bouton « Envoyer sur GitHub » de l'écran Diagnostic.
  *
  * Le dépôt est PUBLIC : le rapport ne contient ni numéro, ni nom de contact, ni nom de téléphone,
- * ni position GPS, ni adresse MAC / numéro de série.
+ * ni position GPS, ni adresse MAC / numéro de série,
+ * ni liste des applications personnelles.
  *
  * Jeton : secret GitHub DIAG_TOKEN (jeton « fine-grained » limité à ce dépôt, permission Issues seulement),
  * injecté au build dans BuildConfig.DIAG_TOKEN. Sans jeton, l'envoi est désactivé.
@@ -64,6 +67,9 @@ final class DiagReport {
     private static final String KEY_CALL_REPORTS = "diag_call_reports_v";
     /** Au plus ce nombre de rapports de fin d'appel par version (avant : à chaque appel, sans limite). */
     private static final int MAX_CALL_REPORTS_PER_VERSION = 3;
+    private static final String KEY_CRASH_REPORTS = "diag_crash_reports_v";
+    private static final int MAX_CRASH_REPORTS_PER_VERSION = 3;
+    private static final long CRASH_DELAY_MS = 30_000;
     private static final long AUTO_DELAY_MS = 90_000;
     private static final long RETRY_DELAY_MS = 5 * 60_000;
     private static final long MIN_CALL_REPORT_INTERVAL_MS = 5 * 60_000;
@@ -101,7 +107,9 @@ final class DiagReport {
         if (started) return;
         started = true;
         final Context app = context.getApplicationContext();
+        CrashLog.install(app);
         if (!hasToken()) return;
+        MAIN.postDelayed(() -> sendCrashReport(app), CRASH_DELAY_MS);
 
         // 1) Une fois par version.
         MAIN.postDelayed(() -> autoSendForVersion(app), AUTO_DELAY_MS);
@@ -132,6 +140,17 @@ final class DiagReport {
         lastCallReportAt = now;
         prefs.edit().putInt(key, sent + 1).apply();
         send(app, "fin d'appel", null);
+    }
+
+    private static void sendCrashReport(final Context app) {
+        if (CrashLog.read(app) == null) return;
+        final SharedPreferences prefs = app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE);
+        final String key = KEY_CRASH_REPORTS + versionCode(app);
+        final int sent = prefs.getInt(key, 0);
+        if (sent >= MAX_CRASH_REPORTS_PER_VERSION) return;
+        send(app, "plantage", (ok, msg) -> {
+            if (ok) prefs.edit().putInt(key, sent + 1).apply();   // échec : réessayé au prochain démarrage
+        });
     }
 
     private static void autoSendForVersion(final Context app) {
@@ -165,6 +184,7 @@ final class DiagReport {
         final String extraFinal = extraPart;
         EXEC.execute(() -> {
             String body;
+            final String crash = CrashLog.read(app);
             try {
                 body = build(app, reason, fytPart, extraFinal);
             } catch (Throwable t) {
@@ -177,7 +197,10 @@ final class DiagReport {
             boolean ok;
             String message;
             try {
-                int number = postIssue(title, body);
+                if (crash != null) body += "\n## Dernier plantage de l'app\n```\n" + crash + "```\n";
+                int number = postIssue(title, cap(body));
+                if (crash != null) CrashLog.clear(app);
+                if (reason.equals("démarrage") || reason.equals("manuel")) postDetails(app, number);
                 ok = true;
                 message = app.getString(R.string.diag_sent, number);
             } catch (Exception e) {
@@ -235,12 +258,25 @@ final class DiagReport {
 
         sb.append("## Propriétés système (filtrées)\n```\n").append(props()).append("```\n");
 
-        // Limite GitHub : 65 536 caractères pour le corps d'une issue.
-        if (sb.length() > 60000) {
-            sb.setLength(60000);
-            sb.append("\n… (tronqué)\n```\n");
-        }
         return sb.toString();
+    }
+
+    /** Limite GitHub : 65 536 caractères par issue ou commentaire. */
+    private static String cap(String s) {
+        return s.length() <= 60000 ? s : s.substring(0, 60000) + "\n… (tronqué)\n```\n";
+    }
+
+    /** Fiche technique en commentaires. Un commentaire raté n'annule pas le rapport déjà envoyé. */
+    private static void postDetails(Context app, int number) {
+        for (int part = 0; part < 3; part++) {
+            try {
+                String text = part == 0 ? DeviceInfo.technical(app)
+                        : part == 1 ? "## Modules FYT (lecture seule)\n```\n" + FytBt.get(app).probe() + "```\n"
+                        : DeviceInfo.components(app);
+                post(ISSUES_API + "/" + number + "/comments", new JSONObject().put("body", cap(text)));
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     private static String packages(Context app) {
@@ -259,6 +295,7 @@ final class DiagReport {
             }
             boolean system = p.applicationInfo != null
                     && (p.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+            if (!system && !DeviceInfo.isKnownApp(n)) continue;   // app personnelle : pas dans un rapport public
             sb.append(n).append("  v").append(p.versionName).append(" (").append(p.versionCode).append(")")
                     .append(system ? " [système]" : "").append('\n');
             if (n.startsWith("com.syu") || n.startsWith("com.fyt") || n.contains("bt")) {
@@ -401,7 +438,7 @@ final class DiagReport {
                 if (l.matches(".*(number|btphone|callerid|contact|serial|mac|imei|addr|ssid|password|psk|token|key|gsm\\.|iccid|account|\\.name\\]).*")) {
                     continue;
                 }
-                if (l.matches(".*(fyt|syu|uis|unisoc|sprd|platform|bt|blue|audio|mic|hfp|sco|voice|codec|ro\\.build\\.|ro\\.product\\.|customer|mcu|car).*")) {
+                if (l.matches(".*(fyt|syu|uis|unisoc|sprd|platform|bt|blue|audio|mic|hfp|sco|voice|codec|ro\\.build\\.|ro\\.product\\.|customer|mcu|car|dalvik\\.vm\\.|ro\\.sf\\.|ro\\.hardware|ro\\.opengles|hwui).*")) {
                     sb.append(line.replaceAll("\\+?\\d(?:[ ().-]{0,2}\\d){6,}", "<chiffres>")).append('\n');
                     n++;
                 }
@@ -417,8 +454,11 @@ final class DiagReport {
     // ---------------------------------------------------------------- GitHub
 
     private static int postIssue(String title, String body) throws Exception {
-        JSONObject json = new JSONObject().put("title", title).put("body", body);
-        HttpURLConnection c = (HttpURLConnection) new URL(ISSUES_API).openConnection();
+        return post(ISSUES_API, new JSONObject().put("title", title).put("body", body)).optInt("number", 0);
+    }
+
+    private static JSONObject post(String url, JSONObject json) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
             c.setConnectTimeout(10000);
             c.setReadTimeout(20000);
@@ -446,7 +486,7 @@ final class DiagReport {
             if (code != 201) {
                 throw new Exception("HTTP " + code + " " + (text.length() > 160 ? text.substring(0, 160) : text));
             }
-            return new JSONObject(text).optInt("number", 0);
+            return new JSONObject(text);
         } finally {
             c.disconnect();
         }
