@@ -72,6 +72,12 @@ final class SettingsDialog {
             dialog.dismiss();
             actions.openHomeChooser();
         });
+        final Switch swCallsOnPhone = root.findViewById(R.id.swCallsOnPhone);
+        swCallsOnPhone.setChecked(prefs.getBoolean(FytBt.KEY_CALLS_ON_PHONE, false));
+        swCallsOnPhone.setOnCheckedChangeListener((b, checked) -> {
+            prefs.edit().putBoolean(FytBt.KEY_CALLS_ON_PHONE, checked).apply();
+            sound.play();
+        });
         final Switch swNavVoice = root.findViewById(R.id.swNavVoice);
         swNavVoice.setChecked(prefs.getBoolean(Navigator.KEY_VOICE, false));
         swNavVoice.setOnCheckedChangeListener((b, checked) -> {

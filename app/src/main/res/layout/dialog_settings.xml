@@ -105,6 +105,23 @@
             android:text="@string/settings_android" />
 
         <Switch
+            android:id="@+id/swCallsOnPhone"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="6dp"
+            android:soundEffectsEnabled="false"
+            android:text="@string/settings_calls_on_phone"
+            android:textColor="@color/text_primary"
+            android:textSize="17sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_calls_on_phone_hint"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <Switch
             android:id="@+id/swNavVoice"
             android:layout_width="match_parent"
             android:layout_height="52dp"

@@ -102,6 +102,8 @@
     <string name="nav_voice_no_language">Le moteur de voix n’a aucune langue installée. Ouvrez Paramètres Android › Synthèse vocale et téléchargez le français.</string>
     <string name="nav_voice_ok">Voix française prête (%1$s).</string>
     <string name="nav_voice_not_french">Voix française absente, voix %1$s utilisée. Téléchargez le français dans Paramètres Android › Synthèse vocale.</string>
+    <string name="settings_calls_on_phone">Appels sur le téléphone</string>
+    <string name="settings_calls_on_phone_hint">Micro et son du téléphone au lieu de ceux de l\'auto, à chaque appel. Pour le haut-parleur, sur l\'iPhone : Réglages › Accessibilité › Toucher › Audio des appels › Haut-parleur</string>
     <string name="settings_nav_voice">Voix de navigation</string>
     <string name="settings_voice_test">Tester la voix de navigation</string>
     <string name="map_attribution_stadia">© Stadia Maps © OpenMapTiles © OpenStreetMap</string>

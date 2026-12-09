@@ -114,6 +114,16 @@ final class FytBt {
     private String contactsOwner;
     /** Bluetooth coupé en plein appel : s'il revient avant cet instant, c'est le même appel qui continue. */
     private long dropUntil;
+
+    /** Réglage « Appels sur le téléphone » : micro et son de l'iPhone au lieu de ceux de l'auto. */
+    static final String KEY_CALLS_ON_PHONE = "calls_on_phone";
+    private static final long PHONE_AUDIO_DELAY_MS = 1000;
+    private static final int MAX_PHONE_AUDIO_TRIES = 3;
+    /** Dernière valeur U_HFP reçue : vrai = le son de l'appel passe par l'autoradio. */
+    private boolean hfpOnCar;
+    private int phoneAudioTries;
+    /** Le bouton audio a été touché pendant cet appel : on respecte ce choix jusqu'à la fin. */
+    private boolean userChoseAudio;
     static final long CALL_DROP_GRACE_MS = 8000;
     String phoneName, callNumber;
     int talkSeconds;
@@ -407,7 +417,12 @@ final class FytBt {
                     if (i0 == PHONE_TALK && previous != PHONE_TALK && !resumed) {
                         callStartedAt = SystemClock.elapsedRealtime();
                     }
-                    if (isInCall() && !wasInCall && !resumed) callId++;
+                    if (isInCall() && !wasInCall && !resumed) {
+                        callId++;
+                        phoneAudioTries = 0;
+                        userChoseAudio = false;
+                    }
+                    if (i0 == PHONE_TALK) schedulePhoneAudio();
                     if (!isInCall()) {
                         talkSeconds = 0;
                         audioOnPhone = false;
@@ -437,8 +452,12 @@ final class FytBt {
                 if (i0 >= 0) talkSeconds = i0;
                 break;
             case U_HFP:
-                // 0 = audio sur le téléphone, 1 = audio sur l'autoradio (valeur à confirmer : on suit le dernier basculement)
-                if (i0 != Integer.MIN_VALUE) audioOnPhone = i0 == 0;
+                // 0 = audio sur le téléphone, 1 = audio sur l'autoradio
+                if (i0 != Integer.MIN_VALUE) {
+                    audioOnPhone = i0 == 0;
+                    hfpOnCar = i0 == 1;
+                    if (hfpOnCar) schedulePhoneAudio();
+                }
                 break;
             case U_BTAV_TITLE:
                 btavTitle = pickString(strs);
@@ -546,6 +565,7 @@ final class FytBt {
 
     /** Bascule le son de l'appel entre l'autoradio et le téléphone (micro + écouteur du téléphone). */
     boolean toggleAudio() {
+        userChoseAudio = true;
         boolean ok = cmd(btModule, C_HFP, null, null);
         if (ok) {
             audioOnPhone = !audioOnPhone;
@@ -553,6 +573,33 @@ final class FytBt {
         }
         return ok;
     }
+
+    boolean callsOnPhone() {
+        return app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_CALLS_ON_PHONE, false);
+    }
+
+    private void schedulePhoneAudio() {
+        main.removeCallbacks(phoneAudio);
+        main.postDelayed(phoneAudio, PHONE_AUDIO_DELAY_MS);
+    }
+
+    /**
+     * Envoie le son de l'appel sur le téléphone si le réglage est activé. C_HFP est une bascule : on ne
+     * l'envoie que si l'autoradio vient d'annoncer que le son est chez lui, et jamais deux fois sans nouvelle
+     * annonce, sinon le deuxième envoi ramènerait le son dans l'auto.
+     */
+    private final Runnable phoneAudio = new Runnable() {
+        @Override
+        public void run() {
+            if (phoneState != PHONE_TALK || !hfpOnCar || userChoseAudio
+                    || phoneAudioTries >= MAX_PHONE_AUDIO_TRIES || !callsOnPhone()) return;
+            phoneAudioTries++;
+            hfpOnCar = false;
+            note("appel sur le téléphone : essai " + phoneAudioTries);
+            cmd(btModule, C_HFP, null, null);
+        }
+    };
 
     /** Touche du clavier pendant un appel (tonalités DTMF). key : '0'..'9', '*', '#'. */
     boolean sendKey(char key) {
@@ -648,7 +695,8 @@ final class FytBt {
                 .append("Téléphone : état=").append(phoneState)
                 .append(" nom=").append(anonymous ? mask(phoneName) : phoneName)
                 .append(" numéro=").append(anonymous ? mask(callNumber) : callNumber).append('\n')
-                .append("Audio d'appel sur le téléphone : ").append(audioOnPhone).append('\n')
+                .append("Audio d'appel sur le téléphone : ").append(audioOnPhone)
+                .append(" (réglage automatique : ").append(callsOnPhone()).append(")\n")
                 .append("Musique BT : ").append(anonymous ? mask(btavTitle) : btavTitle).append(" / ")
                 .append(anonymous ? mask(btavArtist) : btavArtist)
                 .append(btavPlaying ? " (lecture)" : " (pause)").append('\n')
