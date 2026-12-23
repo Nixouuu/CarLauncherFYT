@@ -158,9 +158,9 @@ final class StadiaApi {
                     for (int i = 0; i < ms.length(); i++) {
                         JSONObject m = ms.getJSONObject(i);
                         maneuvers.add(new Maneuver(m.optInt("type"),
-                                natural(m.optString("instruction", "")),
-                                natural(m.optString("verbal_transition_alert_instruction", "")),
-                                natural(m.optString("verbal_pre_transition_instruction", m.optString("instruction", ""))),
+                                Maneuver.natural(m.optString("instruction", "")),
+                                Maneuver.natural(m.optString("verbal_transition_alert_instruction", "")),
+                                Maneuver.natural(m.optString("verbal_pre_transition_instruction", m.optString("instruction", ""))),
                                 offset + m.optInt("begin_shape_index")));
                     }
                 }
