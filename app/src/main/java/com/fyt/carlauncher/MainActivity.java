@@ -140,6 +140,7 @@ public class MainActivity extends Activity {
                 new ComponentName(this, CarNotificationListenerService.class));
 
         HomeTheme.apply(this, prefs);
+        mediaHub.themeChanged();   // fond du style Liquide prêt avant la première pochette
         if (!HomeTheme.chosen(prefs)) chooseTheme();   // première ouverture après la mise à jour
         initDefaultWaze();
         setupActions();
