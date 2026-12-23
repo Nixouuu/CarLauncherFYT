@@ -1,14 +1,19 @@
 P=com.fyt.carlauncher; T=$1
+# Aucune commande ne peut geler toute la capture ; chaque étape est visible dans le journal.
+adb() { timeout -k 5 60 adb "$@"; local r=$?; [ $r -lt 124 ] || echo "DELAI DEPASSE ($r) : adb $*" >&2; return $r; }
 mkdir -p shots; adb shell wm size
 adb shell wm density 160
 adb shell settings put system font_scale 1.25
 adb shell settings put global policy_control immersive.navigation=*
 adb shell settings put secure location_providers_allowed +gps
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+ls -l app/build/outputs/apk/debug/app-debug.apk; date +%T
+timeout -k 5 180 adb install -r app/build/outputs/apk/debug/app-debug.apk; r=$?; date +%T
+if [ $r != 0 ]; then echo "INSTALLATION RATEE ($r)"; adb logcat -d | tail -60; exit 1; fi
 for x in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_CONTACTS CALL_PHONE; do adb shell pm grant $P android.permission.$x || true; done
 adb shell cmd notification allow_listener $P/$P.CarNotificationListenerService || true
 cap() { adb exec-out screencap -p > "shots/$1.png"; }
 shot() { # nom thème état attente
+  echo "$(date +%T) $1"
   adb shell am force-stop $P
   adb logcat -c
   adb shell am start -W -n $P/.MainActivity --es theme "$2" --es state "$3" >/dev/null

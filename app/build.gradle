@@ -16,7 +16,7 @@ android {
         versionCode verCode
         versionName verName
         // Carte vectorielle : seulement les processeurs des vrais appareils, pour ne pas doubler la taille de l'APK.
-        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64' }
+        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64' }
         // Clé Stadia Maps : secret GitHub STADIA_API_KEY (CI) ou propriété -PstadiaApiKey=… en local. Jamais dans le code.
         def stadiaKey = System.getenv("STADIA_API_KEY") ?: (project.findProperty("stadiaApiKey") ?: "")
         buildConfigField "String", "STADIA_API_KEY", "\"${stadiaKey}\""
