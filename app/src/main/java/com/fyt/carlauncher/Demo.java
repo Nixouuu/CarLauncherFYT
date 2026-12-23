@@ -62,7 +62,7 @@ final class Demo {
                     if (d == null) d = a.findViewById(R.id.tvDate);
                     d.setVisibility(View.GONE);
                     w.setVisibility(View.VISIBLE);
-                    text(a, R.id.tvWeatherText, "Neige\nvers 17 h");
+                    text(a, R.id.tvWeatherText, "Neige\nvers 23 h");
                     if (g != null) ((ImageView) a.findViewById(R.id.imgWeather)).setColorFilter(0xFFFFD60A);
                 }
                 if (!s.equals("idle") && a.findViewById(R.id.tvPhoneSub) != null) text(a, R.id.tvPhoneSub, "iPhone");
