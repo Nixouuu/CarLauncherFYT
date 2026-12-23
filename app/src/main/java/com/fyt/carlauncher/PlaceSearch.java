@@ -88,6 +88,7 @@ final class PlaceSearch {
     }
 
     void open() {
+        panel.bringToFront();   // cache aussi les crédits de la carte, qui passaient par-dessus le clavier
         panel.setVisibility(View.VISIBLE);
         input.setText("");
         showRecents();

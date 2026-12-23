@@ -150,6 +150,10 @@ final class LiveMap implements LocationListener {
     private boolean gnssRegistered;
     private String gpsError;
     private boolean moving;
+    // Déplacement réel, sans se fier à la vitesse annoncée : certains GPS donnent 0 km/h en roulant.
+    private static final long STILL_MS = 10000;
+    private Location stillAt;
+    private long lastMovedAt = -STILL_MS;
     private long lastFrameAt;
 
     LiveMap(Activity activity, MapView map, TextView tvSpeed, View btnRecenter) {
@@ -275,12 +279,12 @@ final class LiveMap implements LocationListener {
 
     /** L'auto est arrêtée, d'après une position GPS récente. */
     boolean isStopped() {
-        return !moving && shownSpeed >= 0 && lastGpsFixAt > 0
+        return !isMoving() && shownSpeed >= 0 && lastGpsFixAt > 0
                 && SystemClock.elapsedRealtime() - lastGpsFixAt < GPS_STALE_MS;
     }
 
     boolean isMoving() {
-        return moving;
+        return moving || SystemClock.elapsedRealtime() - lastMovedAt < STILL_MS;
     }
 
     void destroy() {
@@ -367,7 +371,7 @@ final class LiveMap implements LocationListener {
             if (Math.abs(target - current) < 0.2) return;   // petite variation de vitesse : la carte ne bouge pas
             startZoom(current, target);
         }
-        double dt = Math.min(dtMs, 100) / 1000.0;
+        double dt = Math.min(dtMs, 250) / 1000.0;
         double left = target - zoomShown;
         // Vitesse la plus haute qui permet encore de s'arrêter pile sur la cible, même si elle a changé en route.
         double wanted = Math.signum(left) * Math.sqrt(2 * zoomAccel * Math.abs(left));
@@ -625,6 +629,12 @@ final class LiveMap implements LocationListener {
         if (gps) {
             lastGpsFixAt = now;
             resetStep = 0;
+            if (stillAt == null) {
+                stillAt = loc;
+            } else if (stillAt.distanceTo(loc) > Math.max(15f, loc.hasAccuracy() ? loc.getAccuracy() : 0f)) {
+                stillAt = loc;
+                lastMovedAt = now;
+            }
         } else if (now - lastGpsFixAt < 10000) {
             return;   // GPS actif : on ignore le réseau, moins précis
         }
