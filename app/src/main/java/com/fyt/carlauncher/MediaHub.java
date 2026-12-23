@@ -312,19 +312,23 @@ final class MediaHub {
         if (art != null) {
             imgArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
             imgArt.setImageBitmap(art);
-            applyAmbient(Ambient.of(art));
+            applyAmbient(art);
         } else {
             showPlaceholderArt();
         }
     }
 
-    /** Carte et barre de progression à la couleur de la pochette. Sans pochette : rose de la musique. */
-    private void applyAmbient(float[] hs) {
-        if (hs == null) hs = NO_ART;
+    /** Fond de l'écran et barre de progression à la couleur de la pochette. Sans pochette : rose de la musique. */
+    private void applyAmbient(Bitmap art) {
+        float[] hs = art != null ? Ambient.of(art) : null;
+        if (hs == null) {
+            hs = NO_ART;
+            art = null;
+        }
+        // Les apps renvoient souvent les mêmes infos : on ne refait rien si la couleur est la même.
         if (java.util.Arrays.equals(hs, shownAmbient)) return;
         shownAmbient = hs;
-        activity.findViewById(R.id.cardMusicPanel)
-                .setBackground(Ambient.card(activity, Ambient.top(hs), Ambient.bottom(hs)));
+        activity.findViewById(R.id.homeRoot).setBackground(Ambient.backdrop(activity, art, hs));
         int light = Ambient.light(hs);
         tvSource.setTextColor(light);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(light));
@@ -334,7 +338,7 @@ final class MediaHub {
     private float[] shownAmbient;
 
     private void showPlaceholderArt() {
-        applyAmbient(NO_ART);
+        applyAmbient(null);
         imgArt.setScaleType(ImageView.ScaleType.CENTER);
         imgArt.setImageResource(R.drawable.ic_music_placeholder);
     }

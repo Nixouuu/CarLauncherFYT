@@ -127,7 +127,7 @@ final class MiniBar {
         view = new LinearLayout(app);
         view.setOrientation(LinearLayout.HORIZONTAL);
         view.setGravity(Gravity.CENTER_VERTICAL);
-        view.setBackgroundResource(R.drawable.bg_mini_bar);
+        view.setBackground(Glass.overlay(app, 32));
         int p = dp(4);
         view.setPadding(p, p, p, p);
 

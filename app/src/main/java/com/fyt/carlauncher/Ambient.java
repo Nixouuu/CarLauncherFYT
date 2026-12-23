@@ -3,22 +3,73 @@ package com.fyt.carlauncher;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
 
-/** Couleurs d'ambiance de l'accueil : dégradé des cartes tiré de la pochette ou du ciel. Aucune animation. */
+/** Couleurs d'ambiance de l'accueil : fond flou et teintes tirés de la pochette. Aucune animation. */
 final class Ambient {
 
     private static final int BINS = 18, SAMPLE = 24;
-    private static final int EDGE = 0x1FFFFFFF;
 
     private Ambient() {}
 
-    /** Carte arrondie en dégradé, avec un fin contour clair. */
-    static GradientDrawable card(Context c, int top, int bottom) {
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{top, bottom});
-        d.setCornerRadius(Keypad.dp(c, 20));
-        d.setStroke(Keypad.dp(c, 1), EDGE);
-        return d;
+    private static final int BACK_W = 48, BACK_H = 28;
+    /** Assez sombre pour du texte blanc, même avec une pochette toute blanche. */
+    private static final float BACK_LIGHT = 0.38f;
+
+    /**
+     * Fond de l'écran : pochette floue et assombrie. Le flou est fait sur 48 x 28 pixels puis étiré par la puce
+     * graphique : presque gratuit, et une seule fois par chanson.
+     */
+    static Drawable backdrop(Context c, Bitmap art, float[] hs) {
+        if (art != null) {
+            try {
+                Bitmap small = Bitmap.createScaledBitmap(art, BACK_W, BACK_W, true);
+                int[] px = new int[BACK_W * BACK_H];
+                small.getPixels(px, 0, BACK_W, 0, (BACK_W - BACK_H) / 2, BACK_W, BACK_H);
+                if (small != art) small.recycle();
+                for (int pass = 0; pass < 3; pass++) px = blur(px, BACK_W, BACK_H, 4);
+                for (int k = 0; k < px.length; k++) px[k] = dim(px[k]);
+                BitmapDrawable d = new BitmapDrawable(c.getResources(),
+                        Bitmap.createBitmap(px, BACK_W, BACK_H, Bitmap.Config.ARGB_8888));
+                d.setFilterBitmap(true);
+                d.setGravity(Gravity.FILL);
+                return d;
+            } catch (RuntimeException ignored) {
+            }
+        }
+        return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{bottom(hs), 0xFF0B0B10, top(hs)});
+    }
+
+    private static int dim(int p) {
+        return 0xFF000000 | (int) ((p >> 16 & 255) * BACK_LIGHT) << 16
+                | (int) ((p >> 8 & 255) * BACK_LIGHT) << 8 | (int) ((p & 255) * BACK_LIGHT);
+    }
+
+    /** Moyenne des voisins, en largeur puis en hauteur. */
+    static int[] blur(int[] src, int w, int h, int radius) {
+        return blurRows(blurRows(src, w, h, radius, 1, w), h, w, radius, w, 1);
+    }
+
+    private static int[] blurRows(int[] src, int len, int lines, int radius, int step, int lineStep) {
+        int[] out = new int[src.length];
+        for (int l = 0; l < lines; l++) {
+            for (int i = 0; i < len; i++) {
+                int r = 0, g = 0, b = 0;
+                for (int k = -radius; k <= radius; k++) {
+                    int p = src[l * lineStep + Math.max(0, Math.min(len - 1, i + k)) * step];
+                    r += p >> 16 & 255;
+                    g += p >> 8 & 255;
+                    b += p & 255;
+                }
+                int n = 2 * radius + 1;
+                out[l * lineStep + i * step] = 0xFF000000 | r / n << 16 | g / n << 8 | b / n;
+            }
+        }
+        return out;
     }
 
     /** Couleurs tirées de la pochette, ou null si on ne peut pas la lire. */
@@ -34,7 +85,7 @@ final class Ambient {
         }
     }
 
-    /** Haut de la carte : couleur vive mais assez sombre pour du texte blanc. */
+    /** Fond sans pochette : couleur vive mais assez sombre pour du texte blanc. */
     static int top(float[] hs) {
         return hs[1] == 0 ? 0xFF48484C : hsv(hs[0], clamp(hs[1], 0.45f, 0.8f), 0.5f);
     }

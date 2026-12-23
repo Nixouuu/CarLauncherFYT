@@ -4,6 +4,7 @@
     [ dock vertical ] [ carte (arrondie) ] [ lecteur + météo et date ]
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/homeRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="horizontal"
@@ -11,6 +12,7 @@
 
     <!-- ===== Dock vertical ===== -->
     <LinearLayout
+        android:id="@+id/dock"
         android:layout_width="78dp"
         android:layout_height="match_parent"
         android:layout_marginRight="8dp"
@@ -21,7 +23,7 @@
             android:id="@+id/tvClock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="12dp"
             android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
             android:text="16:56"
@@ -190,6 +192,7 @@
 
         <!-- Vitesse -->
         <LinearLayout
+            android:id="@+id/speedBox"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|left"

@@ -141,6 +141,7 @@ public class MainActivity extends Activity {
         mediaHub = new MediaHub(this, prefs,
                 new ComponentName(this, CarNotificationListenerService.class));
 
+        applyGlass();
         initDefaultWaze();
         setupActions();
         refreshPhoneDot();
@@ -172,6 +173,17 @@ public class MainActivity extends Activity {
         cfg.setTileDownloadThreads((short) (StadiaApi.hasKey() ? 4 : 2));
         cfg.setTileFileSystemCacheMaxBytes(300L * 1024 * 1024);
         cfg.setTileFileSystemCacheTrimBytes(250L * 1024 * 1024);
+    }
+
+    private void applyGlass() {
+        findViewById(R.id.dock).setBackground(Glass.card(this));
+        findViewById(R.id.cardMusicPanel).setBackground(Glass.card(this));
+        findViewById(R.id.mapContainer).setForeground(Glass.edge(this));
+        findViewById(R.id.speedBox).setBackground(Glass.overlay(this, 18));
+        findViewById(R.id.navBottomBar).setBackground(Glass.overlay(this, 18));
+        findViewById(R.id.btnRecenter).setBackground(Glass.button(this, 25));
+        findViewById(R.id.btnSearchPlace).setBackground(Glass.button(this, 25));
+        navBanner.setBackground(Glass.tinted(this, 0xE62A9A5C, 0xF0145A33, 18));
     }
 
     // ---------------------------------------------------------------- actions

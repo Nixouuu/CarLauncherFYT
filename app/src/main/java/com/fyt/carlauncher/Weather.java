@@ -237,7 +237,8 @@ final class Weather {
         int[] sky = !fresh ? SKY_NONE : data.ice ? SKY_ICE : skyOf(data.code, data.day);
         if (sky != shownSky) {
             shownSky = sky;
-            card.setBackground(Ambient.card(activity, sky[0], sky[1]));
+            card.setBackground(sky == SKY_NONE ? Glass.card(activity)
+                    : Glass.tinted(activity, sky[0], sky[1], 20));
         }
         tvDay.setTextColor(fresh ? COLOR_NORMAL : 0xFFFF453A);
         if (!fresh) return;
@@ -259,11 +260,11 @@ final class Weather {
         return (r < 0 ? "−" : "") + Math.abs(r) + "°";
     }
 
-    // Dégradés de la carte : {haut, bas}, assez sombres pour du texte blanc.
-    private static final int[] SKY_NONE = {0xFF2C2C2E, 0xFF1C1C1E}, SKY_ICE = {0xFF7A5600, 0xFF2E2200},
-            SKY_SUN = {0xFF1F74D6, 0xFF0D3C80}, SKY_NIGHT = {0xFF2F2C6E, 0xFF10122E},
-            SKY_CLOUD = {0xFF4E5D73, 0xFF252C38}, SKY_CLOUD_NIGHT = {0xFF343B52, 0xFF171A26},
-            SKY_RAIN = {0xFF2C5878, 0xFF13222E}, SKY_SNOW = {0xFF3F5F82, 0xFF1D2C3F};
+    // Teintes du verre : {haut, bas}, assez sombres pour du texte blanc.
+    private static final int[] SKY_NONE = {0xC82C2C2E, 0xC81C1C1E}, SKY_ICE = {0xC87A5600, 0xC82E2200},
+            SKY_SUN = {0xC81F74D6, 0xC80D3C80}, SKY_NIGHT = {0xC82F2C6E, 0xC810122E},
+            SKY_CLOUD = {0xC84E5D73, 0xC8252C38}, SKY_CLOUD_NIGHT = {0xC8343B52, 0xC8171A26},
+            SKY_RAIN = {0xC82C5878, 0xC813222E}, SKY_SNOW = {0xC83F5F82, 0xC81D2C3F};
 
     private static int[] skyOf(int c, boolean day) {
         if (isSnow(c) || isFreezing(c)) return SKY_SNOW;
