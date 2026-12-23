@@ -92,7 +92,7 @@ final class DeviceInfo {
             can(sb, "Appels et musique Bluetooth", fyt.isReady());
             can(sb, "Volume et son de la radio", fyt.hasModule(4));
             can(sb, "Radio AM/FM dans le launcher", fyt.hasModule(1));
-            can(sb, "Infos de l'auto (portes, marche arrière…) si branchées", fyt.hasModule(7));
+            can(sb, "Module des infos de l'auto présent (vide si l'auto n'y est pas branchée)", fyt.hasModule(7));
 
             sb.append("\nÉcrans d'origine que le launcher peut ouvrir\n");
             for (String[] s : FYT_SCREENS) {

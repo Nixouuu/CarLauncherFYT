@@ -110,6 +110,7 @@ final class FytBt {
     /** Répertoire à redemander : au démarrage et après chaque reconnexion du téléphone. */
     private boolean bookSyncNeeded = true;
     private int bookSyncTries;
+    private int bookEntries;
     /** Nom du téléphone à qui appartiennent les contacts en mémoire. */
     private String contactsOwner;
     /** Bluetooth coupé en plein appel : s'il revient avant cet instant, c'est le même appel qui continue. */
@@ -146,6 +147,17 @@ final class FytBt {
         this.app = app;
     }
 
+    /** État réel du son des appels selon Android ; prioritaire sur U_HFP quand il est disponible. */
+    private final HfpAudio hfp = new HfpAudio(this::onAndroidAudioState);
+
+    private void onAndroidAudioState(int state) {
+        note("Android : son d'appel état=" + state);
+        if (state == HfpAudio.UNKNOWN) return;
+        audioOnPhone = isInCall() && state == HfpAudio.ON_PHONE;
+        if (state == HfpAudio.ON_CAR) schedulePhoneAudio();
+        dispatch(U_HFP);
+    }
+
     // ---------------------------------------------------------------- connexion
 
     /** Résultat de chaque tentative de connexion (écran Diagnostic et rapport GitHub). */
@@ -159,6 +171,7 @@ final class FytBt {
      * On essaie d'abord le nom exact, puis des variantes, et on note le résultat de chacune.
      */
     void connect() {
+        hfp.open(app);
         if (toolkit != null || binding) return;
         main.removeCallbacks(retryConnect);
         bindAttempts.clear();
@@ -265,6 +278,7 @@ final class FytBt {
                 register(soundModule, 2, soundCallback);
                 register(soundModule, 3, soundCallback);
             }
+            if (mainModule != null) for (int code : CAR_CODES) register(mainModule, code, carCallback);
             dispatch(-1);
         }
 
@@ -315,8 +329,30 @@ final class FytBt {
     // ---------------------------------------------------------------- exploration (diagnostic)
 
     private static final int PROBE_MODULES = 20, PROBE_CODES = 120;
-    /** Modules écoutés : principal, radio, son, bus de la voiture (CAN). Le Bluetooth a déjà son journal. */
-    private static final int[] PROBE_LISTEN = {M_MAIN, 1, M_SOUND, 7};
+    /** Modules écoutés : principal, radio, Bluetooth (niveau du micro), son, bus de la voiture (CAN). */
+    private static final int[] PROBE_LISTEN = {M_MAIN, 1, M_BT, M_SOUND, 7};
+
+    /** Sens probable de quelques valeurs, d'après un autre modèle FYT : à confirmer sur cette radio. */
+    private static String probeLabel(int module, int code) {
+        if (module == M_MAIN) {
+            switch (code) {
+                case 4: return "phares ?";
+                case 7: return "frein à main ?";
+                case 12: return "marche arrière ?";
+                case 50: return "contact ?";
+                case 101: return "vitesse GPS ?";
+                default: return null;
+            }
+        }
+        if (module == M_BT) {
+            switch (code) {
+                case 20: return "réponse automatique ?";
+                case 32: return "niveau du micro ?";
+                default: return null;
+            }
+        }
+        return null;
+    }
 
     /** Reçoit les valeurs d'un module : nombres seulement, les textes sont comptés mais jamais gardés. */
     private static final class ProbeCallback extends Binder {
@@ -375,7 +411,9 @@ final class FytBt {
             }
             sb.append("Module ").append(id).append(" (").append(cb.values.size()).append(" valeurs)\n");
             for (Map.Entry<Integer, String> e : new ArrayList<>(cb.values.entrySet())) {
-                sb.append("  ").append(e.getKey()).append(" = ").append(e.getValue()).append('\n');
+                String label = probeLabel(id, e.getKey());
+                sb.append("  ").append(e.getKey()).append(" = ").append(e.getValue())
+                        .append(label != null ? "   (" + label + ")" : "").append('\n');
             }
         }
         return sb.toString();
@@ -452,6 +490,33 @@ final class FytBt {
         }
     };
 
+    /** Module principal : phares, frein à main, marche arrière, contact (sens à confirmer sur cette radio). */
+    private static final int[] CAR_CODES = {4, 7, 12, 50};
+    private final Map<Integer, String> carValues = new java.util.TreeMap<>();
+
+    /** Écoute seulement : note les changements dans le journal pour savoir si ces fils sont branchés. */
+    private final Binder carCallback = new Binder() {
+        {
+            attachInterface(null, D_CALLBACK);
+        }
+
+        @Override
+        protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws android.os.RemoteException {
+            if (code != T_UPDATE) return super.onTransact(code, data, reply, flags);
+            try {
+                data.enforceInterface(D_CALLBACK);
+                final int u = data.readInt();
+                final String value = Arrays.toString(data.createIntArray());
+                main.post(() -> {
+                    if (value.equals(carValues.put(u, value))) return;
+                    note("← auto u" + u + " " + value + " (" + probeLabel(M_MAIN, u) + ")");
+                });
+            } catch (Exception ignored) {
+            }
+            return true;
+        }
+    };
+
     /** Callback du module son : volume et sourdine de l'autoradio. */
     private final Binder soundCallback = new Binder() {
         {
@@ -489,10 +554,17 @@ final class FytBt {
 
     private void onUpdate(int u, int[] ints, String[] strs) {
         // Progression de la musique et durée d'appel : une mise à jour par seconde, elles noyaient le journal.
-        if (u != U_BTAV_PLAY_TIME && u != U_TALK_TIME) {
+        // Contacts : une ligne par fiche à chaque reconnexion, on ne note que le total.
+        if (u == U_BOOK) {
+            bookEntries++;
+        } else if (u != U_BTAV_PLAY_TIME && u != U_TALK_TIME) {
             note("← u" + u + " " + Arrays.toString(ints) + " " + Arrays.toString(strs));
         }
         int i0 = ints != null && ints.length > 0 ? ints[0] : Integer.MIN_VALUE;
+        if (u == U_PBAP_STATE && bookEntries > 0) {
+            note("répertoire : " + bookEntries + " fiches reçues");
+            bookEntries = 0;
+        }
         switch (u) {
             case U_PHONE_STATE:
                 if (i0 >= 0 && i0 <= 6) {
@@ -545,7 +617,8 @@ final class FytBt {
             case U_HFP:
                 // 0 = audio sur le téléphone, 1 = audio sur l'autoradio
                 if (i0 != Integer.MIN_VALUE) {
-                    audioOnPhone = i0 == 0;
+                    int real = hfp.state();
+                    audioOnPhone = real == HfpAudio.UNKNOWN ? i0 == 0 : isInCall() && real == HfpAudio.ON_PHONE;
                     hfpOnCar = i0 == 1;
                     if (hfpOnCar) schedulePhoneAudio();
                 }
@@ -657,6 +730,17 @@ final class FytBt {
     /** Bascule le son de l'appel entre l'autoradio et le téléphone (micro + écouteur du téléphone). */
     boolean toggleAudio() {
         userChoseAudio = true;
+        int real = hfp.state();
+        if (real != HfpAudio.UNKNOWN) {
+            boolean toPhone = real != HfpAudio.ON_PHONE;
+            boolean accepted = hfp.route(toPhone);
+            note("bouton audio : vers " + (toPhone ? "le téléphone" : "l'auto") + " → " + accepted);
+            if (accepted) {
+                audioOnPhone = toPhone;
+                dispatch(U_HFP);
+                return true;
+            }
+        }
         boolean ok = cmd(btModule, C_HFP, null, null);
         if (ok) {
             audioOnPhone = !audioOnPhone;
@@ -675,16 +759,31 @@ final class FytBt {
         main.postDelayed(phoneAudio, PHONE_AUDIO_DELAY_MS);
     }
 
+    private static final long PHONE_AUDIO_RETRY_MS = 2000;
+
     /**
-     * Envoie le son de l'appel sur le téléphone si le réglage est activé. C_HFP est une bascule : on ne
-     * l'envoie que si l'autoradio vient d'annoncer que le son est chez lui, et jamais deux fois sans nouvelle
+     * Envoie le son de l'appel sur le téléphone si le réglage est activé. Android dit où est vraiment le son :
+     * on le coupe côté auto seulement s'il y est, puis on revérifie. Sans cette information, on se sert de
+     * C_HFP, qui est une bascule : on ne l'envoie que si l'autoradio vient d'annoncer que le son est chez lui, et jamais deux fois sans nouvelle
      * annonce, sinon le deuxième envoi ramènerait le son dans l'auto.
      */
     private final Runnable phoneAudio = new Runnable() {
         @Override
         public void run() {
-            if (phoneState != PHONE_TALK || !hfpOnCar || userChoseAudio
+            if (phoneState != PHONE_TALK || userChoseAudio
                     || phoneAudioTries >= MAX_PHONE_AUDIO_TRIES || !callsOnPhone()) return;
+            int real = hfp.state();
+            if (real == HfpAudio.ON_PHONE) return;   // déjà bon ; s'il revient dans l'auto, Android nous prévient
+            if (real != HfpAudio.UNKNOWN) {
+                phoneAudioTries++;
+                boolean accepted = hfp.route(true);
+                note("appel sur le téléphone : essai " + phoneAudioTries + " (Android) → " + accepted);
+                // Refusé alors que le son est bien dans l'auto : la bascule FYT va dans le bon sens.
+                if (!accepted && real == HfpAudio.ON_CAR) cmd(btModule, C_HFP, null, null);
+                main.postDelayed(this, PHONE_AUDIO_RETRY_MS);
+                return;
+            }
+            if (!hfpOnCar) return;
             phoneAudioTries++;
             hfpOnCar = false;
             note("appel sur le téléphone : essai " + phoneAudioTries);
@@ -788,6 +887,7 @@ final class FytBt {
                 .append(" numéro=").append(anonymous ? mask(callNumber) : callNumber).append('\n')
                 .append("Audio d'appel sur le téléphone : ").append(audioOnPhone)
                 .append(" (réglage automatique : ").append(callsOnPhone()).append(")\n")
+                .append("Son d'appel vu par Android : ").append(hfp.status()).append('\n')
                 .append("Musique BT : ").append(anonymous ? mask(btavTitle) : btavTitle).append(" / ")
                 .append(anonymous ? mask(btavArtist) : btavArtist)
                 .append(btavPlaying ? " (lecture)" : " (pause)").append('\n')

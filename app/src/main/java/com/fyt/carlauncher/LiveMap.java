@@ -47,6 +47,11 @@ final class LiveMap implements LocationListener {
     private static final float STOP_MOVING_KMH = 3f;     // en dessous, on repasse « à l'arrêt »
     private static final float MAX_ACCURACY_M = 30f;     // fix plus imprécis : ignoré pour la vitesse
     private static final long GPS_STALE_MS = 4000;
+    /**
+     * Plus aucune position GPS : on renouvelle l'abonnement, puis on le recrée au complet si ça ne suffit pas.
+     * Vu sur l'autoradio : aucune position reçue pendant 5 jours, sans que rien ne relance le GPS.
+     */
+    private static final long GPS_RENEW_MS = 30_000, GPS_RESET_MS = 3 * 60_000;
     /** Un peu moins que 2 images d'écran (33 ms), pour ne pas en sauter une de plus à cause de l'arrondi. */
     private static final long FRAME_MS = 28;
     /** Anticipation maximale (m) quand on prolonge en ligne droite hors guidage. */
@@ -118,6 +123,9 @@ final class LiveMap implements LocationListener {
 
     private Location lastFix;
     private long lastGpsFixAt;
+    private long subscribedAt, renewedAt, resetAt;
+    private int statRenewals, statResets;
+    private String gpsError;
     private boolean moving;
     private long lastFrameAt;
 
@@ -371,13 +379,39 @@ final class LiveMap implements LocationListener {
             }
         } catch (SecurityException | IllegalArgumentException ignored) {
         }
+        subscribedAt = renewedAt = resetAt = SystemClock.elapsedRealtime();
+        requestUpdates();
+    }
+
+    /** Sans danger si on est déjà abonné : Android remplace la demande précédente. */
+    private void requestUpdates() {
         try {
             locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, this, Looper.getMainLooper());
-        } catch (SecurityException | IllegalArgumentException ignored) {
+            gpsError = null;
+        } catch (RuntimeException e) {
+            gpsError = e.getClass().getSimpleName();
         }
         try {
             locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 0f, this, Looper.getMainLooper());
-        } catch (SecurityException | IllegalArgumentException ignored) {
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void reviveGps(long now) {
+        if (!started || locationManager == null) return;
+        long lastSign = Math.max(lastGpsFixAt, subscribedAt);
+        if (now - Math.max(lastSign, resetAt) >= GPS_RESET_MS) {
+            resetAt = renewedAt = now;
+            statResets++;
+            try {
+                locationManager.removeUpdates(this);
+            } catch (Exception ignored) {
+            }
+            requestUpdates();
+        } else if (now - Math.max(lastSign, renewedAt) >= GPS_RENEW_MS) {
+            renewedAt = now;
+            statRenewals++;
+            requestUpdates();
         }
     }
 
@@ -389,10 +423,10 @@ final class LiveMap implements LocationListener {
     void stop(boolean keepGps) {
         map.onPause();
         visible = false;
-        handler.removeCallbacks(staleWatchdog);
         handler.removeCallbacks(autoRecenter);
         stopGlide();
-        if (keepGps) return;
+        if (keepGps) return;   // la surveillance du GPS continue aussi
+        handler.removeCallbacks(staleWatchdog);
         started = false;
         if (locationManager != null) {
             try {
@@ -400,6 +434,11 @@ final class LiveMap implements LocationListener {
             } catch (Exception ignored) {
             }
         }
+    }
+
+    /** Mémoire basse et carte cachée : on libère ses images (relues sur le disque au retour). */
+    void trimMemory() {
+        if (!visible) map.getTileProvider().clearTileCache();
     }
 
     void onPermissionResult() {
@@ -414,11 +453,13 @@ final class LiveMap implements LocationListener {
     private final Runnable staleWatchdog = new Runnable() {
         @Override
         public void run() {
-            if (SystemClock.elapsedRealtime() - lastGpsFixAt > GPS_STALE_MS) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastGpsFixAt > GPS_STALE_MS) {
                 shownSpeed = -1f;
                 moving = false;
                 tvSpeed.setText(R.string.speed_none);
             }
+            reviveGps(now);
             handler.postDelayed(this, 1000);
         }
     };
@@ -538,6 +579,9 @@ final class LiveMap implements LocationListener {
     String stats() {
         int pct = statFixes > 0 ? 100 : 0;
         return "GPS : fix=" + statFixes + " source=" + statProvider
+                + " dernier=" + (lastGpsFixAt > 0 ? (SystemClock.elapsedRealtime() - lastGpsFixAt) / 1000 + " s" : "jamais")
+                + " abonné=" + started + " visible=" + visible
+                + " relances=" + statRenewals + "+" + statResets + (gpsError != null ? " erreur=" + gpsError : "")
                 + " intervalle moyen=" + (statIntervalCount > 0 ? statIntervalSumMs / statIntervalCount + " ms" : "?")
                 + " précision=" + (statLastAccuracy >= 0 ? Math.round(statLastAccuracy) + " m" : "?")
                 + " vitesse brute=" + (statLastSpeedKmh >= 0 ? Math.round(statLastSpeedKmh) + " km/h" : "?")

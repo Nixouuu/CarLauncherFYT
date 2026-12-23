@@ -332,6 +332,13 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // UI_HIDDEN (20) arrive à chaque passage à une autre app : pas un signe de mémoire basse.
+        if (level != TRIM_MEMORY_UI_HIDDEN && level >= TRIM_MEMORY_RUNNING_LOW && liveMap != null) liveMap.trimMemory();
+    }
+
+    @Override
     public void onBackPressed() {
         // Launcher : le bouton retour ne quitte pas l'accueil ; il ferme seulement la recherche.
         if (placeSearch != null && placeSearch.isOpen()) placeSearch.close();
