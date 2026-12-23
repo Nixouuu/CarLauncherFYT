@@ -346,6 +346,8 @@ final class MediaHub {
     private float[] shownAmbient;
     private Bitmap shownArt;
 
+    void demoAmbient(Bitmap b) { applyAmbient(b); }
+
     void themeChanged() {
         shownAmbient = null;
         applyAmbient(shownArt);

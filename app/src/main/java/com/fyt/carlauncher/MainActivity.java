@@ -108,6 +108,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         configureOsmdroid();
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String demo = getIntent().getStringExtra("theme");
+        if (demo != null) prefs.edit().putString("home_theme", demo).commit();
         setContentView(HomeTheme.layout(prefs));
 
         sound = ClickSound.get(this);
@@ -151,7 +153,7 @@ public class MainActivity extends Activity {
         refreshPhoneDot();
         requestLocationIfNeeded();
         navigator.restoreSaved();   // guidage interrompu par une fermeture du launcher : on le reprend
-        ui.post(otaTick);
+        Demo.run(this, mediaHub, liveMap);
 
         IntentFilter pkgFilter = new IntentFilter();
         pkgFilter.addAction(Intent.ACTION_PACKAGE_ADDED);
@@ -178,6 +180,10 @@ public class MainActivity extends Activity {
         cfg.setTileFileSystemCacheMaxBytes(300L * 1024 * 1024);
         cfg.setTileFileSystemCacheTrimBytes(250L * 1024 * 1024);
     }
+
+    void demoSettings() { openSettings(); }
+
+    void demoNav() { navigator.navigateTo("Vieux-Port de Montréal", 45.5075, -73.5520); }
 
     private void chooseTheme() {
         HomeTheme.choose(this, prefs, sound, () -> {
