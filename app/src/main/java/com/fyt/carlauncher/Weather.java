@@ -263,7 +263,7 @@ final class Weather {
     private static final int[] SKY_NONE = {0xFF2C2C2E, 0xFF1C1C1E}, SKY_ICE = {0xFF7A5600, 0xFF2E2200},
             SKY_SUN = {0xFF1F74D6, 0xFF0D3C80}, SKY_NIGHT = {0xFF2F2C6E, 0xFF10122E},
             SKY_CLOUD = {0xFF4E5D73, 0xFF252C38}, SKY_CLOUD_NIGHT = {0xFF343B52, 0xFF171A26},
-            SKY_RAIN = {0xFF2C5878, 0xFF13222E}, SKY_SNOW = {0xFF5C7FA3, 0xFF27384D};
+            SKY_RAIN = {0xFF2C5878, 0xFF13222E}, SKY_SNOW = {0xFF3F5F82, 0xFF1D2C3F};
 
     private static int[] skyOf(int c, boolean day) {
         if (isSnow(c) || isFreezing(c)) return SKY_SNOW;
