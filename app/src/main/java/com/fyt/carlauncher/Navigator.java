@@ -466,7 +466,7 @@ final class Navigator {
 
         liveMap.setNextManeuver(toManeuver);   // la carte s'ouvre pour montrer le virage à l'avance
 
-        tvInstruction.setText(m.instruction);
+        tvInstruction.setText(m.instruction.replaceAll("\\.$", ""));
         showDistance(formatDistance(toManeuver));
         setArrow(m.type);
 
