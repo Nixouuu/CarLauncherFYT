@@ -13,6 +13,12 @@ public class CarNotificationListenerService extends NotificationListenerService 
     /** Dernière consigne envoyée ("" = aucune) : relue par l'accueil quand il revient au premier plan. */
     public static volatile String lastNavText = "";
 
+    /** Android rebranche ce service tout seul : la surveillance repart même si le launcher a été fermé. */
+    @Override
+    public void onListenerConnected() {
+        CarWatch.get(this);
+    }
+
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         if (sbn == null) return;

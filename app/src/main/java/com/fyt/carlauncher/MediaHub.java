@@ -89,11 +89,15 @@ final class MediaHub {
 
     /** App musique choisie, sinon la première app connue installée, sinon null (Bluetooth / dernière app). */
     String musicPackage() {
+        return musicPackage(activity, prefs);
+    }
+
+    static String musicPackage(Context context, SharedPreferences prefs) {
         if (prefs.getBoolean(KEY_MUSIC_BT_ONLY, false)) return null;
         String pkg = prefs.getString(SLOT_MUSIC + MainActivity.KEY_PKG_SUFFIX, null);
-        if (!TextUtils.isEmpty(pkg) && Apps.isInstalled(activity, pkg)) return pkg;
+        if (!TextUtils.isEmpty(pkg) && Apps.isInstalled(context, pkg)) return pkg;
         for (String candidate : MUSIC_CANDIDATES) {
-            if (Apps.isInstalled(activity, candidate)) return candidate;
+            if (Apps.isInstalled(context, candidate)) return candidate;
         }
         return null;
     }
@@ -158,11 +162,13 @@ final class MediaHub {
     private final MediaController.Callback callback = new MediaController.Callback() {
         @Override
         public void onMetadataChanged(MediaMetadata metadata) {
+            readDuration(metadata);
             renderMetadata(metadata);
         }
 
         @Override
         public void onPlaybackStateChanged(PlaybackState state) {
+            playback = state;
             renderPlaying(isPlaying(state));
             renderProgress();
         }
@@ -196,6 +202,14 @@ final class MediaHub {
         }
     }
 
+    /** Gardés en mémoire : relire les métadonnées chaque seconde recopiait aussi la pochette. */
+    private PlaybackState playback;
+    private long durationMs;
+
+    private void readDuration(MediaMetadata md) {
+        durationMs = md != null ? md.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0;
+    }
+
     private void bind(MediaController next) {
         if (controller != null && next != null && controller.getSessionToken().equals(next.getSessionToken())) {
             return;
@@ -207,11 +221,16 @@ final class MediaHub {
             }
         }
         controller = next;
+        playback = null;
+        durationMs = 0;
         if (controller != null) {
             controller.registerCallback(callback, handler);
             tvSource.setText(Apps.labelOf(activity, controller.getPackageName()));
-            renderMetadata(controller.getMetadata());
-            renderPlaying(isPlaying(controller.getPlaybackState()));
+            MediaMetadata md = controller.getMetadata();
+            playback = controller.getPlaybackState();
+            readDuration(md);
+            renderMetadata(md);
+            renderPlaying(isPlaying(playback));
         } else {
             renderIdle();
         }
@@ -320,9 +339,8 @@ final class MediaHub {
             }
             return;
         }
-        MediaMetadata md = controller.getMetadata();
-        PlaybackState st = controller.getPlaybackState();
-        long duration = md != null ? md.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0;
+        PlaybackState st = playback;
+        long duration = durationMs;
         if (duration <= 0 || st == null || st.getPosition() < 0) {
             progress.setVisibility(View.INVISIBLE);
             return;
@@ -335,6 +353,8 @@ final class MediaHub {
         progress.setProgress((int) (1000L * Math.max(0, Math.min(pos, duration)) / duration));
     }
 
+    private int idleTicks;
+
     /** Toutes les secondes : progression + état réel quand aucune session n'est visible (Bluetooth). */
     private final Runnable ticker = new Runnable() {
         @Override
@@ -342,7 +362,7 @@ final class MediaHub {
             if (!started) return;
             if (controller == null) {
                 if (SystemClock.elapsedRealtime() > holdStateUntil) renderPlaying(isIdlePlaying());
-            } else if (!isPlaying(controller.getPlaybackState())) {
+            } else if (!isPlaying(playback) && ++idleTicks % 5 == 0) {
                 refreshSessions();   // une autre app a peut-être pris le relais
             }
             renderProgress();
@@ -358,6 +378,7 @@ final class MediaHub {
             MediaController.TransportControls tc = controller.getTransportControls();
             if (isPlaying(controller.getPlaybackState())) {
                 tc.pause();
+                CarWatch.get(activity).userPaused();
                 renderPlaying(false);
             } else {
                 tc.play();
@@ -368,6 +389,7 @@ final class MediaHub {
         if (useFytBt()) {
             if (fyt.btavPlaying) {
                 fyt.btavPause();
+                CarWatch.get(activity).userPaused();
                 renderPlaying(false);
             } else {
                 fyt.startBluetoothMusic();   // source BT + lecture : relance Apple Music sur l'iPhone
@@ -377,6 +399,7 @@ final class MediaHub {
         }
         if (audioManager != null && audioManager.isMusicActive()) {
             dispatchKey(KeyEvent.KEYCODE_MEDIA_PAUSE);
+            CarWatch.get(activity).userPaused();
             renderPlaying(false);
             return;
         }

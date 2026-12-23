@@ -17,6 +17,8 @@ final class SettingsDialog {
         void showDiagnostics();
         void testVoice();
         void checkUpdate();
+        /** Mini-barre ou météo changée. */
+        void displayChanged();
     }
 
     private SettingsDialog() {}
@@ -77,6 +79,32 @@ final class SettingsDialog {
         swCallsOnPhone.setOnCheckedChangeListener((b, checked) -> {
             prefs.edit().putBoolean(FytBt.KEY_CALLS_ON_PHONE, checked).apply();
             sound.play();
+        });
+        final Switch swMusicResume = root.findViewById(R.id.swMusicResume);
+        swMusicResume.setChecked(prefs.getBoolean(CarWatch.KEY_MUSIC_RESUME, true));
+        swMusicResume.setOnCheckedChangeListener((b, checked) -> {
+            prefs.edit().putBoolean(CarWatch.KEY_MUSIC_RESUME, checked).apply();
+            sound.play();
+        });
+        final Switch swMiniBar = root.findViewById(R.id.swMiniBar);
+        swMiniBar.setChecked(MiniBar.isActive(activity, prefs));
+        swMiniBar.setOnCheckedChangeListener((b, checked) -> {
+            prefs.edit().putBoolean(MiniBar.KEY_ENABLED, checked).apply();
+            sound.play();
+            if (checked && !android.provider.Settings.canDrawOverlays(activity)) {
+                dialog.dismiss();   // au retour, l'interrupteur doit relire l'autorisation
+                boolean opened = MiniBar.openPermission(activity);
+                android.widget.Toast.makeText(activity, opened ? R.string.mini_bar_allow : R.string.mini_bar_no_screen,
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
+            actions.displayChanged();
+        });
+        final Switch swWeather = root.findViewById(R.id.swWeather);
+        swWeather.setChecked(prefs.getBoolean(Weather.KEY_ENABLED, true));
+        swWeather.setOnCheckedChangeListener((b, checked) -> {
+            prefs.edit().putBoolean(Weather.KEY_ENABLED, checked).apply();
+            sound.play();
+            actions.displayChanged();
         });
         final Switch swNavVoice = root.findViewById(R.id.swNavVoice);
         swNavVoice.setChecked(prefs.getBoolean(Navigator.KEY_VOICE, false));

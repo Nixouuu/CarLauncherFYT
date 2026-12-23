@@ -494,6 +494,12 @@ final class FytBt {
     private static final int[] CAR_CODES = {4, 7, 12, 50};
     private final Map<Integer, String> carValues = new java.util.TreeMap<>();
 
+    /** Contact de l'auto selon la radio : 1 = mis, 0 = coupé, -1 = inconnu (sens à confirmer sur cette radio). */
+    int ignition() {
+        String v = carValues.get(50);
+        return "[1]".equals(v) ? 1 : "[0]".equals(v) ? 0 : -1;
+    }
+
     /** Écoute seulement : note les changements dans le journal pour savoir si ces fils sont branchés. */
     private final Binder carCallback = new Binder() {
         {
@@ -776,10 +782,15 @@ final class FytBt {
             if (real == HfpAudio.ON_PHONE) return;   // déjà bon ; s'il revient dans l'auto, Android nous prévient
             if (real != HfpAudio.UNKNOWN) {
                 phoneAudioTries++;
-                boolean accepted = hfp.route(true);
-                note("appel sur le téléphone : essai " + phoneAudioTries + " (Android) → " + accepted);
-                // Refusé alors que le son est bien dans l'auto : la bascule FYT va dans le bon sens.
-                if (!accepted && real == HfpAudio.ON_CAR) cmd(btModule, C_HFP, null, null);
+                if (phoneAudioTries == 2 && real == HfpAudio.ON_CAR) {
+                    // Android avait accepté, mais le son est resté dans l'auto : on essaie la commande FYT, seule
+                    // (c'est une bascule : envoyée en même temps que l'autre, elle pourrait l'annuler).
+                    note("appel sur le téléphone : essai 2 (FYT)");
+                    cmd(btModule, C_HFP, null, null);
+                } else {
+                    boolean accepted = hfp.route(true);
+                    note("appel sur le téléphone : essai " + phoneAudioTries + " (Android) → " + accepted);
+                }
                 main.postDelayed(this, PHONE_AUDIO_RETRY_MS);
                 return;
             }
@@ -859,7 +870,7 @@ final class FytBt {
         for (Listener l : new ArrayList<>(listeners)) l.onFytUpdate(code);
     }
 
-    private void note(String line) {
+    void note(String line) {
         // Une valeur reçue avec un retour à la ligne (titre, nom) échappait à l'anonymisation ligne par ligne.
         line = line.replace('\n', ' ').replace('\r', ' ');
         synchronized (log) {

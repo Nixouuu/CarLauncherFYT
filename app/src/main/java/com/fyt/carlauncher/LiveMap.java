@@ -3,6 +3,7 @@ package com.fyt.carlauncher;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
+import android.location.GnssStatus;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -18,6 +19,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.TextView;
 
+import org.osmdroid.tileprovider.BitmapPool;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.util.TileSystem;
 import org.osmdroid.views.MapView;
@@ -48,10 +50,15 @@ final class LiveMap implements LocationListener {
     private static final float MAX_ACCURACY_M = 30f;     // fix plus imprécis : ignoré pour la vitesse
     private static final long GPS_STALE_MS = 4000;
     /**
-     * Plus aucune position GPS : on renouvelle l'abonnement, puis on le recrée au complet si ça ne suffit pas.
-     * Vu sur l'autoradio : aucune position reçue pendant 5 jours, sans que rien ne relance le GPS.
+     * Plus aucune position GPS : on se désabonne puis se réabonne, ce qui redémarre la puce (redemander sans se
+     * désabonner ne fait rien si Android la croit déjà en marche). Délais de plus en plus longs : relancer trop
+     * souvent couperait une recherche de satellites en cours, par exemple dans un garage.
      */
-    private static final long GPS_RENEW_MS = 30_000, GPS_RESET_MS = 3 * 60_000;
+    private static final long[] GPS_RESET_MS = {60_000, 3 * 60_000, 10 * 60_000, 30 * 60_000};
+    /** Des satellites sont captés : la puce travaille, on la laisse chercher jusqu'à ce délai. */
+    private static final long GPS_SEARCH_MAX_MS = 10 * 60_000;
+    /** Au-delà, une position est trop vieille pour en faire le départ d'un trajet. */
+    private static final long FRESH_FIX_MS = 2 * 60_000;
     /** Un peu moins que 2 images d'écran (33 ms), pour ne pas en sauter une de plus à cause de l'arrondi. */
     private static final long FRAME_MS = 28;
     /** Anticipation maximale (m) quand on prolonge en ligne droite hors guidage. */
@@ -123,8 +130,12 @@ final class LiveMap implements LocationListener {
 
     private Location lastFix;
     private long lastGpsFixAt;
-    private long subscribedAt, renewedAt, resetAt;
-    private int statRenewals, statResets;
+    private long subscribedAt, resetAt;
+    private int resetStep, statResets;
+    // Satellites captés (diagnostic, et pour ne pas relancer une puce qui cherche)
+    private int satellites;
+    private long satellitesAt;
+    private boolean gnssRegistered;
     private String gpsError;
     private boolean moving;
     private long lastFrameAt;
@@ -139,6 +150,7 @@ final class LiveMap implements LocationListener {
     }
 
     void setup() {
+        map.setTileProvider(new TimedTileProvider(activity.getApplicationContext(), MapTiles.SOURCE));
         map.setTilesScaledToDpi(false);
         map.setMultiTouchControls(true);
         map.setBuiltInZoomControls(false);
@@ -225,6 +237,12 @@ final class LiveMap implements LocationListener {
         } catch (SecurityException e) {
             return null;
         }
+    }
+
+    /** Vrai si la position a moins de 2 minutes. */
+    static boolean isFresh(Location l) {
+        return l != null
+                && SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos() < FRESH_FIX_MS * 1_000_000L;
     }
 
     /** Mode navigation : zoom réglé sur la vitesse et le prochain virage, et suivi de la voiture. */
@@ -379,11 +397,27 @@ final class LiveMap implements LocationListener {
             }
         } catch (SecurityException | IllegalArgumentException ignored) {
         }
-        subscribedAt = renewedAt = resetAt = SystemClock.elapsedRealtime();
+        subscribedAt = resetAt = SystemClock.elapsedRealtime();
+        resetStep = 0;
         requestUpdates();
+        if (!gnssRegistered) {
+            try {
+                gnssRegistered = locationManager.registerGnssStatusCallback(gnss, handler);
+            } catch (RuntimeException ignored) {
+            }
+        }
     }
 
-    /** Sans danger si on est déjà abonné : Android remplace la demande précédente. */
+    private final GnssStatus.Callback gnss = new GnssStatus.Callback() {
+        @Override
+        public void onSatelliteStatusChanged(GnssStatus s) {
+            int n = 0;
+            for (int i = 0; i < s.getSatelliteCount(); i++) if (s.getCn0DbHz(i) > 0) n++;
+            satellites = n;
+            if (n > 0) satellitesAt = SystemClock.elapsedRealtime();
+        }
+    };
+
     private void requestUpdates() {
         try {
             locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, this, Looper.getMainLooper());
@@ -400,18 +434,28 @@ final class LiveMap implements LocationListener {
     private void reviveGps(long now) {
         if (!started || locationManager == null) return;
         long lastSign = Math.max(lastGpsFixAt, subscribedAt);
-        if (now - Math.max(lastSign, resetAt) >= GPS_RESET_MS) {
-            resetAt = renewedAt = now;
-            statResets++;
-            try {
-                locationManager.removeUpdates(this);
-            } catch (Exception ignored) {
-            }
-            requestUpdates();
-        } else if (now - Math.max(lastSign, renewedAt) >= GPS_RENEW_MS) {
-            renewedAt = now;
-            statRenewals++;
-            requestUpdates();
+        if (now - Math.max(lastSign, resetAt) < GPS_RESET_MS[resetStep]) return;
+        boolean searching = satellitesAt > 0 && now - satellitesAt < 10_000;
+        if (searching && now - lastSign < GPS_SEARCH_MAX_MS) return;
+        resetAt = now;
+        resetStep = Math.min(resetStep + 1, GPS_RESET_MS.length - 1);
+        statResets++;
+        try {
+            locationManager.removeUpdates(this);
+        } catch (Exception ignored) {
+        }
+        requestUpdates();
+    }
+
+    /** L'autoradio sort de veille : heure et données des satellites rafraîchies, puis délais remis à zéro. */
+    void onWake() {
+        subscribedAt = resetAt = SystemClock.elapsedRealtime();
+        resetStep = 0;
+        if (locationManager == null) return;
+        try {
+            locationManager.sendExtraCommand(LocationManager.GPS_PROVIDER, "force_time_injection", new Bundle());
+            locationManager.sendExtraCommand(LocationManager.GPS_PROVIDER, "force_xtra_injection", new Bundle());
+        } catch (RuntimeException ignored) {
         }
     }
 
@@ -431,14 +475,21 @@ final class LiveMap implements LocationListener {
         if (locationManager != null) {
             try {
                 locationManager.removeUpdates(this);
+                locationManager.unregisterGnssStatusCallback(gnss);
             } catch (Exception ignored) {
             }
+            gnssRegistered = false;
         }
     }
 
-    /** Mémoire basse et carte cachée : on libère ses images (relues sur le disque au retour). */
+    /**
+     * Mémoire basse et carte cachée : on libère ses images (relues sur le disque au retour). osmdroid les garde
+     * d'abord dans une réserve, remplie en arrière-plan : on la vide un peu plus tard.
+     */
     void trimMemory() {
-        if (!visible) map.getTileProvider().clearTileCache();
+        if (visible) return;
+        map.getTileProvider().clearTileCache();
+        handler.postDelayed(() -> BitmapPool.getInstance().clearBitmapPool(), 1500);
     }
 
     void onPermissionResult() {
@@ -473,6 +524,7 @@ final class LiveMap implements LocationListener {
         boolean gps = LocationManager.GPS_PROVIDER.equals(loc.getProvider());
         if (gps) {
             lastGpsFixAt = now;
+            resetStep = 0;
         } else if (now - lastGpsFixAt < 10000) {
             return;   // GPS actif : on ignore le réseau, moins précis
         }
@@ -581,7 +633,9 @@ final class LiveMap implements LocationListener {
         return "GPS : fix=" + statFixes + " source=" + statProvider
                 + " dernier=" + (lastGpsFixAt > 0 ? (SystemClock.elapsedRealtime() - lastGpsFixAt) / 1000 + " s" : "jamais")
                 + " abonné=" + started + " visible=" + visible
-                + " relances=" + statRenewals + "+" + statResets + (gpsError != null ? " erreur=" + gpsError : "")
+                + " satellites=" + (satellitesAt > 0 ? satellites + " (il y a "
+                        + (SystemClock.elapsedRealtime() - satellitesAt) / 1000 + " s)" : "aucun")
+                + " relances=" + statResets + (gpsError != null ? " erreur=" + gpsError : "")
                 + " intervalle moyen=" + (statIntervalCount > 0 ? statIntervalSumMs / statIntervalCount + " ms" : "?")
                 + " précision=" + (statLastAccuracy >= 0 ? Math.round(statLastAccuracy) + " m" : "?")
                 + " vitesse brute=" + (statLastSpeedKmh >= 0 ? Math.round(statLastSpeedKmh) + " km/h" : "?")

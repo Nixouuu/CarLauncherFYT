@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Paint;
 import android.location.Location;
+import android.location.LocationManager;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -26,6 +27,7 @@ import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.Polyline;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -52,6 +54,11 @@ final class Navigator {
     private static final float REROUTE_MIN_MOVE_M = 30f;
     /** Un trajet enregistré plus vieux que ça n'est pas repris au redémarrage du launcher. */
     private static final long RESUME_MAX_AGE_MS = 3 * 3600_000L;
+
+    private static final double PARKED_NEAR_M = 300;
+    private static final long PARKED_NEAR_MS = 10 * 60_000L;
+    /** Trajet long : l'heure enregistrée est rafraîchie en route, sinon il serait jugé trop vieux après 3 h. */
+    private static final long SAVE_REFRESH_MS = 5 * 60_000L;
 
     private static final String KEY_DEST_NAME = "nav_dest_name";
     private static final String KEY_DEST_LAT = "nav_dest_lat";
@@ -111,13 +118,15 @@ final class Navigator {
 
     void navigateTo(String name, double lat, double lon) {
         Location here = liveMap.lastLocation();
-        if (here == null) {
-            Toast.makeText(activity, R.string.nav_no_gps, Toast.LENGTH_LONG).show();
-            return;
-        }
         begin(name, lat, lon);
         saveDestination();
-        requestRoute(here, true);
+        if (LiveMap.isFresh(here)) {
+            requestRoute(here, true);
+        } else {
+            // Position absente ou trop vieille : le trajet partirait du mauvais endroit.
+            lastRerouteAt = 0;   // calcul dès la première position (voir onLocation)
+            tvInstruction.setText(R.string.nav_waiting_gps);
+        }
     }
 
     /** Prépare l'écran de guidage pour une destination (le calcul d'itinéraire est demandé à part). */
@@ -165,14 +174,30 @@ final class Navigator {
                 Double.longBitsToDouble(p.getLong(KEY_DEST_LON, 0)));
         lastRerouteAt = 0;   // calcul dès la première position
         Location here = liveMap.lastLocation();
-        if (here != null) onLocation(here);
+        if (LiveMap.isFresh(here)) onLocation(here);
+        else tvInstruction.setText(R.string.nav_waiting_gps);
+    }
+
+    /**
+     * Sortie de veille : le launcher n'est pas relancé, donc un trajet jamais terminé continuait le lendemain.
+     * On l'arrête après une longue veille, ou si la voiture s'est garée près de la destination.
+     */
+    void onWake(long sleptMs) {
+        if (!active) return;
+        Location last = liveMap.lastLocation();
+        boolean near = last != null
+                && new GeoPoint(last).distanceToAsDouble(new GeoPoint(destLat, destLon)) < PARKED_NEAR_M;
+        if (sleptMs > RESUME_MAX_AGE_MS || (near && sleptMs > PARKED_NEAR_MS)) stop();
     }
 
     private SharedPreferences prefs() {
         return activity.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE);
     }
 
+    private long savedAt;
+
     private void saveDestination() {
+        savedAt = SystemClock.elapsedRealtime();
         prefs().edit()
                 .putString(KEY_DEST_NAME, destName)
                 .putLong(KEY_DEST_LAT, Double.doubleToRawLongBits(destLat))
@@ -276,12 +301,37 @@ final class Navigator {
             cumulative[i] = cumulative[i - 1] + r.shape.get(i - 1).distanceToAsDouble(r.shape.get(i));
         }
         removeLines();
-        casing = makeLine(r.shape, 0xFF0A4F9E, 16f);
-        line = makeLine(r.shape, 0xFF0A84FF, 10f);
+        List<GeoPoint> pts = displayShape(0);
+        casing = makeLine(pts, 0xFF0A4F9E, 16f);
+        line = makeLine(pts, 0xFF0A84FF, 10f);
         // Sous le marqueur de la voiture (dernier overlay).
         map.getOverlays().add(0, line);
         map.getOverlays().add(0, casing);
         map.invalidate();
+    }
+
+    private static final double DETAIL_M = 6000, DETAIL_REBUILD_M = 3000, COARSE_STEP_M = 120;
+    private static final int LONG_ROUTE_POINTS = 1200;
+    private double detailAt;
+
+    /**
+     * Points à dessiner : tous près de la voiture, un tous les 120 m ailleurs. osmdroid recalcule chaque point à
+     * chaque image (~28/s) : un long trajet complet ralentirait la carte. Le guidage garde le tracé exact.
+     */
+    private List<GeoPoint> displayShape(double along) {
+        detailAt = along;
+        List<GeoPoint> shape = route.shape;
+        if (shape.size() <= LONG_ROUTE_POINTS) return shape;
+        List<GeoPoint> out = new ArrayList<>();
+        double kept = -COARSE_STEP_M;
+        for (int i = 0; i < shape.size(); i++) {
+            if (Math.abs(cumulative[i] - along) < DETAIL_M || cumulative[i] - kept >= COARSE_STEP_M
+                    || i == shape.size() - 1) {
+                out.add(shape.get(i));
+                kept = cumulative[i];
+            }
+        }
+        return out;
     }
 
     private Polyline makeLine(List<GeoPoint> pts, int color, float width) {
@@ -309,6 +359,9 @@ final class Navigator {
     /** Appelé à chaque position GPS. */
     void onLocation(Location loc) {
         if (!active) return;
+        if (SystemClock.elapsedRealtime() - savedAt > SAVE_REFRESH_MS) saveDestination();
+        // Position approximative du réseau (tunnel…) : elle ferait croire à une sortie de route.
+        if (route != null && !LocationManager.GPS_PROVIDER.equals(loc.getProvider())) return;
         if (route == null) {
             // Premier calcul raté (pas d'Internet, erreur Stadia…) : on réessaie tout seul.
             if (!routing && SystemClock.elapsedRealtime() - lastRerouteAt > REROUTE_MIN_INTERVAL_MS) {
@@ -352,6 +405,18 @@ final class Navigator {
         lastAlong = along;
         onRoute = distToRoute <= SNAP_M && !wrongWay;
 
+        // Arrivée, testée avant la sortie de route : dans un stationnement, on est déjà loin du tracé.
+        if ((onRoute && remaining < ARRIVED_M)
+                || here.distanceToAsDouble(new GeoPoint(destLat, destLon)) < ARRIVED_M) {
+            arrive();
+            return;
+        }
+        if (line != null && shape.size() > LONG_ROUTE_POINTS && Math.abs(along - detailAt) > DETAIL_REBUILD_M) {
+            List<GeoPoint> pts = displayShape(along);
+            casing.setPoints(pts);
+            line.setPoints(pts);
+        }
+
         // Hors trajet ou à contresens : 2 positions de suite suffisent. Ensuite, recalcul seulement si la
         // voiture roule et a bougé depuis le dernier recalcul ; l'intervalle double à chaque essai (8 s → 60 s).
         // Sans ça, une voiture garée à plus de 30 m de la route (station-service, stationnement) recalculait
@@ -376,23 +441,6 @@ final class Navigator {
         } else {
             offRouteCount = 0;
             rerouteIntervalMs = REROUTE_MIN_INTERVAL_MS;
-        }
-
-        // Arrivée
-        if (remaining < ARRIVED_M || here.distanceToAsDouble(new GeoPoint(destLat, destLon)) < ARRIVED_M) {
-            speak(activity.getString(R.string.nav_arrived));
-            tvInstruction.setText(R.string.nav_arrived);
-            tvDistance.setText("");
-            imgArrow.setImageResource(R.drawable.ic_flag);
-            imgArrow.setRotation(0);
-            map.removeCallbacks(stopAfterArrival);
-            map.postDelayed(stopAfterArrival, 6000);
-            route = null;
-            onRoute = false;
-            liveMap.setNextManeuver(-1);
-            active = false;   // plus de recalcul ni de nouvelle demande d'itinéraire après l'arrivée
-            clearDestination();
-            return;
         }
 
         // Prochaine manœuvre
@@ -433,6 +481,30 @@ final class Navigator {
         long secs = Math.round(route.timeSec * ratio);
         String eta = new SimpleDateFormat("HH:mm", Locale.FRENCH).format(new Date(System.currentTimeMillis() + secs * 1000));
         tvEta.setText(activity.getString(R.string.nav_eta, eta, formatDuration(secs), formatDistance(remaining)));
+    }
+
+    private void arrive() {
+        speak(activity.getString(R.string.nav_arrived));
+        tvInstruction.setText(R.string.nav_arrived);
+        tvDistance.setText("");
+        imgArrow.setImageResource(R.drawable.ic_flag);
+        imgArrow.setRotation(0);
+        map.removeCallbacks(stopAfterArrival);
+        map.postDelayed(stopAfterArrival, 6000);
+        route = null;
+        onRoute = false;
+        liveMap.setNextManeuver(-1);
+        active = false;   // plus de recalcul ni de nouvelle demande d'itinéraire après l'arrivée
+        clearDestination();
+    }
+
+    /** Recopie la flèche et la distance du prochain virage (mini-barre). */
+    void copyManeuver(ImageView arrow, TextView distance) {
+        if (imgArrow.getDrawable() != null && imgArrow.getDrawable().getConstantState() != null) {
+            arrow.setImageDrawable(imgArrow.getDrawable().getConstantState().newDrawable());
+        }
+        arrow.setRotation(imgArrow.getRotation());
+        distance.setText(tvDistance.getText());
     }
 
     /** Distance point→segment (m) et position relative t∈[0,1] sur le segment (projection plane locale). */

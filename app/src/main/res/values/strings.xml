@@ -9,9 +9,8 @@
     <string name="settings_title">Réglages</string>
     <string name="open_waze">Waze</string>
     <string name="media_idle_title">Rien en lecture</string>
-    <string name="media_idle_artist">Appuyez sur lecture pour démarrer la musique</string>
+    <string name="media_idle_artist">Touchez lecture</string>
     <string name="enable_media_access">Afficher titres et pochettes</string>
-    <string name="tap_to_assign">Appui long pour associer</string>
     <string name="drawer_title">Applications</string>
     <string name="back_home">Accueil</string>
     <string name="picker_title">Associer une application à « %1$s »</string>
@@ -54,9 +53,6 @@
     <string name="music_bt_source">Bluetooth · %1$s</string>
 
     <!-- Téléphone -->
-    <string name="phone_connected">Connecté</string>
-    <string name="phone_not_connected_short">Aucun téléphone connecté</string>
-    <string name="phone_keypad_contacts">Clavier et contacts</string>
     <string name="phone_enter_number">Numéro</string>
     <string name="phone_search_contacts">Rechercher un contact</string>
     <string name="phone_sync">Synchroniser les contacts</string>
@@ -88,7 +84,7 @@
     <string name="nav_search_error">Recherche impossible (pas d\'Internet ?)</string>
     <string name="nav_type_address">Tapez une adresse ou un nom de lieu</string>
     <string name="nav_no_key">Recherche indisponible : clé Stadia manquante dans le build.</string>
-    <string name="nav_no_gps">Position GPS inconnue pour l\'instant. Réessayez dans quelques secondes.</string>
+    <string name="nav_waiting_gps">En attente du GPS…</string>
     <string name="nav_computing">Calcul de l\'itinéraire…</string>
     <string name="nav_route_error">Itinéraire impossible à calculer</string>
     <string name="nav_start_spoken">C\'est parti pour %1$s.</string>
@@ -104,6 +100,14 @@
     <string name="nav_voice_not_french">Voix française absente, voix %1$s utilisée. Téléchargez le français dans Paramètres Android › Synthèse vocale.</string>
     <string name="settings_calls_on_phone">Appels sur le téléphone</string>
     <string name="settings_calls_on_phone_hint">Micro et son du téléphone au lieu de ceux de l\'auto, à chaque appel. Pour le haut-parleur, sur l\'iPhone : Réglages › Accessibilité › Toucher › Audio des appels › Haut-parleur</string>
+    <string name="settings_music_resume">Reprendre la musique au démarrage</string>
+    <string name="settings_music_resume_hint">Seulement si elle jouait quand l\'auto a été éteinte</string>
+    <string name="settings_mini_bar">Mini-barre par-dessus les autres apps</string>
+    <string name="settings_mini_bar_hint">Accueil, pause et suivant par-dessus Waze. Glissez-la pour la déplacer ; appui long pour la cacher jusqu\'au retour à l\'accueil</string>
+    <string name="mini_bar_allow">Autorisez CarLauncher à s\'afficher par-dessus les autres applications.</string>
+    <string name="mini_bar_no_screen">Cette radio n\'a pas l\'écran d\'autorisation nécessaire.</string>
+    <string name="settings_weather">Météo</string>
+    <string name="settings_weather_hint">Température, alerte neige et verglas. Ce sont des prévisions : fiez-vous à la route. Données Open-Meteo.com ; la position envoyée est arrondie à environ 10 km</string>
     <string name="settings_nav_voice">Voix de navigation</string>
     <string name="settings_voice_test">Tester la voix de navigation</string>
     <string name="map_attribution_stadia">© Stadia Maps © OpenMapTiles © OpenStreetMap</string>

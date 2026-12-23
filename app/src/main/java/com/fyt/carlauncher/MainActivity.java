@@ -47,8 +47,8 @@ public class MainActivity extends Activity {
     private static final String SLOT_STOCK_HOME = "slot_stock_home";
     private static final String DEFAULT_WAZE_PKG = "com.waze";
 
-    private TextView tvClock, tvDay, tvDate, tvPhoneSub, tvNavInstruction;
-    private View navBanner, btnOtaUpdate;
+    private TextView tvClock, tvDay, tvDate, tvNavInstruction;
+    private View navBanner, btnOtaUpdate, dotPhone;
     private String pendingUpdateUrl;
 
     private SharedPreferences prefs;
@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private Navigator navigator;
     private PlaceSearch placeSearch;
     private FytBt fyt;
+    private Weather weather;
 
     private final SimpleDateFormat clockFormat = new SimpleDateFormat("HH:mm", Locale.FRENCH);
     private final SimpleDateFormat dayFormat = new SimpleDateFormat("EEEE", Locale.FRENCH);
@@ -91,7 +92,7 @@ public class MainActivity extends Activity {
 
     /** Retiré dans onDestroy : FytBt est un singleton, il ne doit pas garder l'Activity en vie. */
     private final FytBt.Listener fytListener = code -> {
-        if (code == FytBt.U_PHONE_NAME || code == FytBt.U_PHONE_STATE || code == -1) refreshShortcutLabels();
+        if (code == FytBt.U_PHONE_STATE || code == -1) refreshPhoneDot();
     };
 
     private final BroadcastReceiver packageReceiver = new BroadcastReceiver() {
@@ -114,7 +115,7 @@ public class MainActivity extends Activity {
         tvClock = findViewById(R.id.tvClock);
         tvDay = findViewById(R.id.tvDay);
         tvDate = findViewById(R.id.tvDate);
-        tvPhoneSub = findViewById(R.id.tvPhoneSub);
+        dotPhone = findViewById(R.id.dotPhone);
         tvNavInstruction = findViewById(R.id.tvNavInstruction);
         navBanner = findViewById(R.id.navBanner);
         btnOtaUpdate = findViewById(R.id.btnOtaUpdate);
@@ -132,14 +133,17 @@ public class MainActivity extends Activity {
         fyt.connect();
         CallActivity.watchCalls(this);
         fyt.addListener(fytListener);
-        DiagReport.setExtra(() -> liveMap.stats() + "\n" + navigator.status() + "\n" + navigator.voiceStatus());
+        weather = new Weather(this, prefs);
+        CarWatch.get(this).setHome(this::onWake, navigator);
+        DiagReport.setExtra(() -> liveMap.stats() + "\n" + navigator.status() + "\n" + navigator.voiceStatus()
+                + "\n" + CarWatch.get(this).status() + "\n" + weather.status());
         DiagReport.start(this);
         mediaHub = new MediaHub(this, prefs,
                 new ComponentName(this, CarNotificationListenerService.class));
 
         initDefaultWaze();
         setupActions();
-        refreshShortcutLabels();
+        refreshPhoneDot();
         requestLocationIfNeeded();
         navigator.restoreSaved();   // guidage interrompu par une fermeture du launcher : on le reprend
         ui.post(otaTick);
@@ -233,10 +237,6 @@ public class MainActivity extends Activity {
         onTap(R.id.btnNavWaze, navigator::openInWaze);
         onTap(R.id.btnNavStop, navigator::stop);
 
-        // Téléphone
-        onTap(R.id.cardPhone, this::openPhone);
-        onLongTap(R.id.cardPhone, () -> launchSlot(SLOT_PHONE, phone));
-
         // Mise à jour
         onTap(R.id.btnOtaUpdate, () -> {
             if (!TextUtils.isEmpty(pendingUpdateUrl)) {
@@ -276,6 +276,10 @@ public class MainActivity extends Activity {
             @Override public void openAndroidSettings() { MainActivity.this.openAndroidSettings(); }
             @Override public void showDiagnostics() { MainActivity.this.showDiagnostics(); }
             @Override public void checkUpdate() { checkOtaNow(); }
+            @Override public void displayChanged() {
+                CarWatch.get(MainActivity.this).updateBar();
+                weather.update(liveMap.lastLocation());
+            }
             @Override public void testVoice() { navigator.testVoice(); }
         });
     }
@@ -286,9 +290,10 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateClock();
-        refreshShortcutLabels();
+        refreshPhoneDot();
         liveMap.start();
         mediaHub.start();
+        weather.update(liveMap.lastLocation());
         checkOtaUpdate();
         // Consigne Waze arrivée ou retirée pendant que l'accueil était caché (récepteur alors désinscrit).
         showWazeInstruction(CarNotificationListenerService.lastNavText);
@@ -321,6 +326,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        CarWatch.get(this).clearHome(navigator);
         ui.removeCallbacksAndMessages(null);
         if (liveMap != null) liveMap.stop(false);
         if (openDialog != null && openDialog.isShowing()) openDialog.dismiss();
@@ -367,11 +373,21 @@ public class MainActivity extends Activity {
     private long lastOtaCheckAt;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
-    /** Vérifie la mise à jour toutes les minutes au plus (même si on ne quitte jamais l'accueil). */
+    /** L'autoradio sort de veille : tout ce qui datait d'avant est revérifié. */
+    private void onWake(long sleptMs) {
+        updateClock();
+        liveMap.onWake();
+        navigator.onWake(sleptMs);
+        weather.onWake();
+        lastOtaCheckAt = 0;
+    }
+
+    /** Vérifie la mise à jour et la météo toutes les minutes au plus (même si on ne quitte jamais l'accueil). */
     private final Runnable otaTick = new Runnable() {
         @Override
         public void run() {
             checkOtaUpdate();
+            weather.update(liveMap.lastLocation());
             ui.postDelayed(this, 60_000);
         }
     };
@@ -500,7 +516,6 @@ public class MainActivity extends Activity {
                     if (musicSlot) e.remove(MediaHub.KEY_MUSIC_BT_ONLY);
                     e.apply();
                 }
-                refreshShortcutLabels();
                 Toast.makeText(this, getString(R.string.app_assigned, chosen.label, slotName),
                         Toast.LENGTH_SHORT).show();
                 dialog.dismiss();
@@ -508,14 +523,9 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void refreshShortcutLabels() {
-        if (fyt != null && fyt.isPhoneConnected()) {
-            tvPhoneSub.setText(fyt.phoneName != null ? fyt.phoneName : getString(R.string.phone_connected));
-        } else if (fyt != null && fyt.isReady()) {
-            tvPhoneSub.setText(R.string.phone_not_connected_short);
-        } else {
-            tvPhoneSub.setText(R.string.phone_keypad_contacts);
-        }
+    /** Point vert sur le bouton Téléphone quand un téléphone est connecté. */
+    private void refreshPhoneDot() {
+        dotPhone.setVisibility(fyt != null && fyt.isPhoneConnected() ? View.VISIBLE : View.GONE);
     }
 
     /**
@@ -525,7 +535,8 @@ public class MainActivity extends Activity {
     private void showDiagnostics() {
         if (dialogOpen()) return;
         TextView text = new TextView(this);
-        text.setText("CE QUE LA RADIO PERMET\n\n" + DeviceInfo.capabilities(this) + "\nJOURNAL TECHNIQUE\n\n" + navigator.voiceStatus() + "\n" + liveMap.stats() + "\n" + fyt.dump());
+        text.setText("CE QUE LA RADIO PERMET\n\n" + DeviceInfo.capabilities(this) + "\nJOURNAL TECHNIQUE\n\n" + navigator.voiceStatus() + "\n" + CarWatch.get(this).status()
+                + "\n" + weather.status() + "\n" + liveMap.stats() + "\n" + fyt.dump());
         text.setTextColor(0xFFFFFFFF);
         text.setTextSize(12);
         text.setTypeface(android.graphics.Typeface.MONOSPACE);

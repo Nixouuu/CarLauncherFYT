@@ -105,6 +105,57 @@
             android:text="@string/settings_android" />
 
         <Switch
+            android:id="@+id/swMusicResume"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="6dp"
+            android:soundEffectsEnabled="false"
+            android:text="@string/settings_music_resume"
+            android:textColor="@color/text_primary"
+            android:textSize="17sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_music_resume_hint"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <Switch
+            android:id="@+id/swMiniBar"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="6dp"
+            android:soundEffectsEnabled="false"
+            android:text="@string/settings_mini_bar"
+            android:textColor="@color/text_primary"
+            android:textSize="17sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_mini_bar_hint"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <Switch
+            android:id="@+id/swWeather"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="6dp"
+            android:soundEffectsEnabled="false"
+            android:text="@string/settings_weather"
+            android:textColor="@color/text_primary"
+            android:textSize="17sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_weather_hint"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <Switch
             android:id="@+id/swCallsOnPhone"
             android:layout_width="match_parent"
             android:layout_height="52dp"

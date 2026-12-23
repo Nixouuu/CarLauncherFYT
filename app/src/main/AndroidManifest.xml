@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- GPS au réveil de l'autoradio : rafraîchir l'heure et les données des satellites (permission normale). -->
+    <uses-permission android:name="android.permission.ACCESS_LOCATION_EXTRA_COMMANDS" />
+    <!-- Mini-barre par-dessus Waze et Apple Music : à autoriser une fois dans Android. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Diagnostic : état de la pile Bluetooth Android (permission normale jusqu'à Android 11). -->
     <uses-permission

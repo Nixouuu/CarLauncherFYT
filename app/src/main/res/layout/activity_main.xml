@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Écran d'accueil style CarPlay pour écran 1024x600 paysage.
-    [ dock vertical ] [ carte (arrondie) ] [ lecteur + téléphone / date ]
+    [ dock vertical ] [ carte (arrondie) ] [ lecteur + météo et date ]
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -73,6 +73,18 @@
                 android:background="@drawable/bg_tile_phone"
                 android:contentDescription="@string/phone_title"
                 android:src="@drawable/ic_phone" />
+
+            <!-- Point vert : téléphone connecté en Bluetooth -->
+            <View
+                android:id="@+id/dotPhone"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_gravity="center"
+                android:layout_marginLeft="44dp"
+                android:layout_marginBottom="44dp"
+                android:background="@drawable/bg_dot_green"
+                android:elevation="4dp"
+                android:visibility="gone" />
         </FrameLayout>
 
         <FrameLayout style="@style/DockSlot">
@@ -225,36 +237,18 @@
             android:visibility="gone" />
 
         <!-- Rechercher une destination -->
-        <LinearLayout
+        <ImageButton
             android:id="@+id/btnSearchPlace"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
             android:layout_gravity="bottom|right"
             android:layout_margin="10dp"
-            android:background="@drawable/bg_overlay_click"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingLeft="14dp"
-            android:paddingRight="18dp"
-            android:soundEffectsEnabled="false">
-
-            <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_marginRight="8dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_search" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:text="@string/nav_where_to"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp" />
-        </LinearLayout>
+            android:background="@drawable/bg_circle_dark"
+            android:contentDescription="@string/nav_where_to"
+            android:scaleType="center"
+            android:soundEffectsEnabled="false"
+            android:src="@drawable/ic_search"
+            android:tint="@color/text_primary" />
 
         <!-- Barre de navigation : arrivée · durée · distance + Waze + arrêter -->
         <LinearLayout
@@ -420,72 +414,70 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <LinearLayout
+            <!-- La pochette prend toute la place restante, toujours carrée -->
+            <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_height="0dp"
+                android:layout_marginBottom="10dp"
+                android:layout_weight="1">
 
-                <ImageView
+                <com.fyt.carlauncher.SquareImageView
                     android:id="@+id/imgAlbumArt"
-                    android:layout_width="96dp"
-                    android:layout_height="96dp"
-                    android:layout_marginRight="14dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center"
                     android:background="@drawable/bg_art"
                     android:clipToOutline="true"
                     android:contentDescription="@string/music_title"
                     android:scaleType="center"
                     android:src="@drawable/ic_music_placeholder" />
+            </FrameLayout>
 
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
+            <TextView
+                android:id="@+id/tvMusicSource"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center_horizontal"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.06"
+                android:maxLines="1"
+                android:text="@string/music_title"
+                android:textAllCaps="true"
+                android:textColor="@color/accent_pink"
+                android:textSize="10sp" />
 
-                    <TextView
-                        android:id="@+id/tvMusicSource"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:fontFamily="sans-serif-medium"
-                        android:letterSpacing="0.06"
-                        android:maxLines="1"
-                        android:text="@string/music_title"
-                        android:textAllCaps="true"
-                        android:textColor="@color/accent_pink"
-                        android:textSize="11sp" />
+            <TextView
+                android:id="@+id/tvTrackTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center_horizontal"
+                android:maxLines="1"
+                android:text="@string/media_idle_title"
+                android:textColor="@color/text_primary"
+                android:textSize="18sp" />
 
-                    <TextView
-                        android:id="@+id/tvTrackTitle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:ellipsize="end"
-                        android:fontFamily="sans-serif-medium"
-                        android:maxLines="2"
-                        android:text="@string/media_idle_title"
-                        android:textColor="@color/text_primary"
-                        android:textSize="18sp" />
-
-                    <TextView
-                        android:id="@+id/tvTrackArtist"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:ellipsize="end"
-                        android:maxLines="2"
-                        android:text="@string/media_idle_artist"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="14sp" />
-                </LinearLayout>
-            </LinearLayout>
+            <TextView
+                android:id="@+id/tvTrackArtist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="center_horizontal"
+                android:maxLines="1"
+                android:text="@string/media_idle_artist"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/btnEnableMediaAccess"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="6dp"
                 android:background="@drawable/bg_chip"
                 android:paddingLeft="12dp"
                 android:paddingTop="6dp"
@@ -497,17 +489,13 @@
                 android:textSize="12sp"
                 android:visibility="gone" />
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
             <ProgressBar
                 android:id="@+id/progressTrack"
                 style="@android:style/Widget.ProgressBar.Horizontal"
                 android:layout_width="match_parent"
                 android:layout_height="4dp"
-                android:layout_marginBottom="12dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="6dp"
                 android:max="1000"
                 android:progress="0"
                 android:progressDrawable="@drawable/progress_media"
@@ -553,92 +541,91 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Téléphone + date -->
+        <!-- Météo + date. Sans météo (réglage, pas d'Internet), il reste la date. -->
         <LinearLayout
+            android:id="@+id/cardInfo"
             android:layout_width="match_parent"
-            android:layout_height="96dp"
+            android:layout_height="104dp"
             android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+            android:background="@drawable/bg_card"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingLeft="16dp"
+            android:paddingRight="16dp">
 
             <LinearLayout
-                android:id="@+id/cardPhone"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginRight="8dp"
-                android:layout_weight="1.25"
-                android:background="@drawable/bg_card_click"
-                android:clickable="true"
-                android:focusable="true"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingLeft="14dp"
-                android:paddingRight="12dp"
-                android:soundEffectsEnabled="false">
-
-                <ImageView
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:layout_marginRight="10dp"
-                    android:background="@drawable/bg_tile_phone"
-                    android:contentDescription="@null"
-                    android:scaleType="center"
-                    android:src="@drawable/ic_phone" />
+                android:orientation="horizontal">
 
                 <LinearLayout
+                    android:id="@+id/weatherGroup"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:id="@+id/imgWeather"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_marginRight="10dp"
+                        android:contentDescription="@null" />
 
                     <TextView
+                        android:id="@+id/tvTemp"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
-                        android:text="@string/phone_title"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
                         android:textColor="@color/text_primary"
-                        android:textSize="16sp" />
+                        android:textSize="32sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
                     <TextView
-                        android:id="@+id/tvPhoneSub"
-                        android:layout_width="wrap_content"
+                        android:id="@+id/tvDay"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="right"
+                        android:includeFontPadding="false"
+                        android:textAllCaps="true"
+                        android:textColor="@color/accent_red"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/tvDate"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="right"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="@string/tap_to_assign"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
+                        android:textColor="@color/text_primary"
+                        android:textSize="19sp" />
                 </LinearLayout>
             </LinearLayout>
 
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@drawable/bg_card"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/tvDay"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="JEUDI"
-                    android:textAllCaps="true"
-                    android:textColor="@color/accent_red"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvDate"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:includeFontPadding="false"
-                    android:text="20 nov."
-                    android:textColor="@color/text_primary"
-                    android:textSize="26sp" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/tvWeatherText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:textSize="14sp"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
