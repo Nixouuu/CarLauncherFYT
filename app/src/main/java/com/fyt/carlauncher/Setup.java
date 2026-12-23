@@ -95,8 +95,17 @@ final class Setup {
             ImageView image = card.findViewById(R.id.imgSetupOption);
             image.setImageResource(o.image);
             image.setClipToOutline(true);
-            // Dessins des véhicules : entiers, à leur taille. Captures d'écran : toute la largeur.
-            if (page == 2) image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            if (page == 0) {          // accueil complet, sans rien couper
+                image.setAdjustViewBounds(true);
+                image.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            } else if (page == 1) {
+                image.getLayoutParams().height = Keypad.dp(activity, 240);
+            } else {                  // véhicules : entiers ; la flèche et le point restent plus petits que les autos
+                image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                boolean car = o.value.equals(Vehicle.LANCER) || o.value.equals(Vehicle.AUTO);
+                int pad = Keypad.dp(activity, car ? 8 : 44);
+                image.setPadding(pad, pad, pad, pad);
+            }
             ((TextView) card.findViewById(R.id.tvSetupOption)).setText(o.label);
             card.setSelected(o.value.equals(picks[page]));
             card.setOnClickListener(v -> {
