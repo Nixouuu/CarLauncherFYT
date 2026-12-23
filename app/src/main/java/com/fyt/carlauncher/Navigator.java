@@ -284,8 +284,9 @@ final class Navigator {
                 // Aperçu du trajet entier : le suivi de la voiture est suspendu pendant l'aperçu,
                 // sinon chaque image GPS recentrait la carte au milieu de l'animation.
                 liveMap.showOverview();
-                map.zoomToBoundingBox(BoundingBox.fromGeoPoints(r.shape).increaseByScale(1.25f), true);
-                map.postDelayed(() -> { if (active) liveMap.setNavigationMode(true); }, 2500);
+                map.zoomToBoundingBox(BoundingBox.fromGeoPoints(r.shape).increaseByScale(1.25f), true, 0,
+                        map.getMaxZoomLevel(), LiveMap.realDuration(activity, OVERVIEW_ZOOM_MS));
+                map.postDelayed(() -> { if (active) liveMap.setNavigationMode(true); }, OVERVIEW_ZOOM_MS + 1500);
             } else {
                 speak(activity.getString(R.string.nav_rerouted));
                 liveMap.setNavigationMode(true);
@@ -315,6 +316,7 @@ final class Navigator {
         map.invalidate();
     }
 
+    private static final long OVERVIEW_ZOOM_MS = 1800;
     private static final double DETAIL_M = 6000, DETAIL_REBUILD_M = 3000, COARSE_STEP_M = 120;
     private static final int LONG_ROUTE_POINTS = 1200;
     private double detailAt;

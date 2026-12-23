@@ -40,15 +40,6 @@
             android:text="@string/settings_weather_hint" />
 
         <Switch
-            android:id="@+id/swGlMap"
-            style="@style/SettingsSwitch"
-            android:text="@string/settings_gl_map" />
-
-        <TextView
-            style="@style/SettingsHint"
-            android:text="@string/settings_gl_map_hint" />
-
-        <Switch
             android:id="@+id/swMiniBar"
             style="@style/SettingsSwitch"
             android:text="@string/settings_mini_bar" />

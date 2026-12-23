@@ -63,15 +63,19 @@ final class GlMap {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final org.maplibre.android.maps.MapView view;
     private final ImageView car;
+    private final Vehicle vehicle;
     private MapLibreMap map;
     private GeoJsonSource routeSource;
     private List<GeoPoint> route;
     private boolean visible, rendered, destroyed;
     private double tilt;
+    // Passage suivi / vue d'ensemble : la carte tourne en douceur au lieu de sauter.
+    private boolean wasFollowing = true;
+    private double bearingShown, bearingLag;
     private String state = "démarrage";
 
     static boolean isAllowed(SharedPreferences prefs) {
-        if (!prefs.getBoolean(KEY_ENABLED, true) || !StadiaApi.hasKey()) return false;
+        if (!prefs.getBoolean(KEY_ENABLED, false) || !StadiaApi.hasKey()) return false;
         // Nouvelle version de l'app : on redonne sa chance à la carte vectorielle.
         return prefs.getInt(KEY_VERSION, 0) != BuildConfig.VERSION_CODE || prefs.getInt(KEY_FAILS, 0) < MAX_FAILS;
     }
@@ -80,7 +84,8 @@ final class GlMap {
         prefs.edit().remove(KEY_FAILS).apply();
     }
 
-    GlMap(Activity activity, MapView osm, SharedPreferences prefs, Listener listener) {
+    GlMap(Activity activity, MapView osm, SharedPreferences prefs, Vehicle vehicle, Listener listener) {
+        this.vehicle = vehicle;
         this.activity = activity;
         this.osm = osm;
         this.prefs = prefs;
@@ -102,11 +107,10 @@ final class GlMap {
         parent.addView(view, index, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        int size = Keypad.dp(activity, 56);
         car = new ImageView(activity);
-        car.setImageResource(R.drawable.ic_car_3d);
+        car.setImageDrawable(vehicle.drawable);
         car.setVisibility(View.INVISIBLE);
-        parent.addView(car, index + 1, new FrameLayout.LayoutParams(size, size));
+        parent.addView(car, index + 1, new FrameLayout.LayoutParams(vehicle.size, vehicle.size));
 
         view.addOnDidFinishRenderingMapListener(fully -> {
             if (!fully || rendered) return;
@@ -181,6 +185,15 @@ final class GlMap {
         tilt += (target - tilt) * 0.12;
         if (Math.abs(target - tilt) < 0.5) tilt = target;
         else osm.postInvalidateDelayed(33);
+        double bearing = -p.getOrientation();
+        if (following != wasFollowing) {
+            wasFollowing = following;
+            bearingLag = Math.IEEEremainder(bearingShown - bearing, 360);
+        }
+        bearingLag = Math.abs(bearingLag) < 0.3 ? 0 : bearingLag * 0.9;
+        if (bearingLag != 0) osm.postInvalidateDelayed(33);
+        bearing += bearingLag;
+        bearingShown = bearing;
         float density = activity.getResources().getDisplayMetrics().density;
         // osmdroid : tuiles de getTileSize() pixels ; MapLibre : tuiles de 512 dp.
         double zoom = p.getZoomLevel() + Math.log(TileSystem.getTileSize() / (512.0 * density)) / Math.log(2);
@@ -189,7 +202,7 @@ final class GlMap {
         map.moveCamera(CameraUpdateFactory.newCameraPosition(new CameraPosition.Builder()
                 .target(new LatLng(c.getLatitude(), c.getLongitude()))
                 .zoom(Math.max(0, zoom))
-                .bearing(-p.getOrientation())
+                .bearing(bearing)
                 .tilt(tilt)
                 .padding(0, Math.max(0, shift), 0, 0)
                 .build()));
@@ -198,7 +211,7 @@ final class GlMap {
         car.setVisibility(View.VISIBLE);
         car.setTranslationX(at.x - car.getWidth() / 2f);
         car.setTranslationY(at.y - car.getHeight() / 2f);
-        car.setRotation(carBearing + p.getOrientation());
+        car.setRotation(vehicle.turn((float) (carBearing - bearing)));
     }
 
     void start() {
