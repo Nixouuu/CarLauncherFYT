@@ -162,6 +162,32 @@ final class Weather {
         return isSnow(code) ? SNOW : NONE;
     }
 
+    /** Pire danger d'ici HORIZON_H heures : {danger, heure de début en secondes, 0 = maintenant}. */
+    static long[] assess(long now, int code, double temp, long[] times, int[] codes, double[] temps, int[] probs) {
+        int worst = danger(code, temp);
+        long when = 0;
+        boolean wet = isRain(code), wetNow = wet;
+        for (int i = 0; i < times.length; i++) {
+            if (times[i] <= now) {
+                wet |= isRain(codes[i]);
+                wetNow = wet;
+                continue;
+            }
+            if (times[i] > now + HORIZON_H * 3600L) break;
+            boolean likely = probs[i] >= MIN_PROBABILITY;
+            int k = likely ? danger(codes[i], temps[i]) : NONE;
+            // Route mouillée puis gel : glace noire possible, même sans précipitation.
+            if (k == NONE && wet && temps[i] <= 0) k = BLACK_ICE;
+            if (k > worst) {
+                worst = k;
+                when = times[i];
+            }
+            if (likely) wet |= isRain(codes[i]);
+        }
+        if (worst <= BLACK_ICE && wetNow && temp <= 0) return new long[]{BLACK_ICE, 0};
+        return new long[]{worst, when};
+    }
+
     private static Data parse(JSONObject json) throws Exception {
         JSONObject cur = json.getJSONObject("current");
         Data d = new Data();
@@ -175,34 +201,19 @@ final class Weather {
         JSONArray time = h.getJSONArray("time"), temp = h.getJSONArray("temperature_2m"),
                 code = h.getJSONArray("weather_code"), prob = h.getJSONArray("precipitation_probability");
 
-        int worst = danger(d.code, d.temp);
-        long when = 0;   // 0 = maintenant
-        boolean wet = isRain(d.code), wetNow = wet;
-        for (int i = 0; i < time.length(); i++) {
-            if (code.isNull(i) || temp.isNull(i)) continue;
-            long t = time.getLong(i);
-            int c = code.getInt(i);
-            double deg = temp.getDouble(i);
-            if (t <= now) {
-                wet |= isRain(c);
-                wetNow = wet;
-                continue;
-            }
-            if (t > now + HORIZON_H * 3600L) break;
-            boolean likely = prob.isNull(i) || prob.getInt(i) >= MIN_PROBABILITY;
-            int k = likely ? danger(c, deg) : NONE;
-            // Route mouillée puis gel : glace noire possible, même sans précipitation.
-            if (k == NONE && wet && deg <= 0) k = BLACK_ICE;
-            if (k > worst) {
-                worst = k;
-                when = t;
-            }
-            if (likely) wet |= isRain(c);
+        int n = time.length();
+        long[] times = new long[n];
+        int[] codes = new int[n], probs = new int[n];
+        double[] temps = new double[n];
+        for (int i = 0; i < n; i++) {
+            times[i] = time.getLong(i);
+            codes[i] = code.optInt(i, 0);
+            temps[i] = temp.optDouble(i, 99);           // donnée absente : jamais d'alerte
+            probs[i] = prob.isNull(i) ? 100 : prob.getInt(i);
         }
-        if (worst <= BLACK_ICE && wetNow && d.temp <= 0) {
-            worst = BLACK_ICE;
-            when = 0;
-        }
+        long[] danger = assess(now, d.code, d.temp, times, codes, temps, probs);
+        int worst = (int) danger[0];
+        long when = danger[1];
         if (worst != NONE) {
             String what = worst == FREEZING_RAIN ? "Verglas possible"
                     : worst == BLACK_ICE ? "Route glacée possible"

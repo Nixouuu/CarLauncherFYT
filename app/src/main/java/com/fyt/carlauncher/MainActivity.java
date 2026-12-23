@@ -523,7 +523,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Point vert sur le bouton Téléphone quand un téléphone est connecté. */
+    /** Point blanc sur le bouton Téléphone quand un téléphone est connecté. */
     private void refreshPhoneDot() {
         dotPhone.setVisibility(fyt != null && fyt.isPhoneConnected() ? View.VISIBLE : View.GONE);
     }
