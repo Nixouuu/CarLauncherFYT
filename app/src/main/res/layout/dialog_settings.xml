@@ -1,35 +1,95 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- scrollIndicators : un trait sépare le titre et le bouton du contenu qui défile dessous. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:scrollIndicators="top|bottom"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingLeft="24dp"
-        android:paddingTop="8dp"
         android:paddingRight="24dp"
-        android:paddingBottom="8dp">
+        android:paddingBottom="12dp">
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            android:fontFamily="sans-serif-medium"
-            android:text="@string/settings_sound_section"
-            android:textAllCaps="true"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            style="@style/SettingsHeader"
+            android:text="@string/settings_group_home" />
+
+        <TextView
+            android:id="@+id/btnTheme"
+            style="@style/SettingsRow"
+            android:text="@string/settings_theme" />
+
+        <Switch
+            android:id="@+id/swWeather"
+            style="@style/SettingsSwitch"
+            android:text="@string/settings_weather" />
+
+        <TextView
+            style="@style/SettingsHint"
+            android:text="@string/settings_weather_hint" />
+
+        <Switch
+            android:id="@+id/swMiniBar"
+            style="@style/SettingsSwitch"
+            android:text="@string/settings_mini_bar" />
+
+        <TextView
+            style="@style/SettingsHint"
+            android:text="@string/settings_mini_bar_hint" />
+
+        <TextView
+            style="@style/SettingsHeader"
+            android:text="@string/settings_group_music" />
+
+        <TextView
+            android:id="@+id/btnMusicApp"
+            style="@style/SettingsRow"
+            android:text="@string/settings_music_app" />
+
+        <Switch
+            android:id="@+id/swMusicResume"
+            style="@style/SettingsSwitch"
+            android:text="@string/settings_music_resume" />
+
+        <TextView
+            style="@style/SettingsHint"
+            android:text="@string/settings_music_resume_hint" />
+
+        <TextView
+            style="@style/SettingsHeader"
+            android:text="@string/settings_group_phone" />
+
+        <Switch
+            android:id="@+id/swCallsOnPhone"
+            style="@style/SettingsSwitch"
+            android:text="@string/settings_calls_on_phone" />
+
+        <TextView
+            style="@style/SettingsHint"
+            android:text="@string/settings_calls_on_phone_hint" />
+
+        <Switch
+            android:id="@+id/swNavVoice"
+            style="@style/SettingsSwitch"
+            android:text="@string/settings_nav_voice" />
+
+        <TextView
+            android:id="@+id/btnVoiceTest"
+            style="@style/SettingsRow"
+            android:text="@string/settings_voice_test" />
+
+        <TextView
+            style="@style/SettingsHeader"
+            android:text="@string/settings_sound_section" />
 
         <Switch
             android:id="@+id/swSoundEnabled"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:soundEffectsEnabled="false"
-            android:text="@string/settings_sound_enabled"
-            android:textColor="@color/text_primary"
-            android:textSize="17sp" />
+            style="@style/SettingsSwitch"
+            android:text="@string/settings_sound_enabled" />
 
         <LinearLayout
             android:id="@+id/rowVolume"
@@ -50,54 +110,42 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:max="100"
+                android:splitTrack="false"
+                android:thumb="@drawable/seek_thumb"
                 android:paddingLeft="16dp"
                 android:paddingRight="16dp" />
 
             <TextView
                 android:id="@+id/btnSoundTest"
                 android:layout_width="wrap_content"
-                android:layout_height="40dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_chip"
                 android:gravity="center"
                 android:paddingLeft="16dp"
                 android:paddingRight="16dp"
                 android:soundEffectsEnabled="false"
                 android:text="@string/settings_sound_test"
-                android:textColor="@color/accent_blue"
+                android:textColor="@color/text_primary"
                 android:textSize="15sp" />
         </LinearLayout>
 
         <Switch
             android:id="@+id/swSoundAdaptive"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:soundEffectsEnabled="false"
-            android:text="@string/settings_sound_adaptive"
-            android:textColor="@color/text_primary"
-            android:textSize="17sp" />
+            style="@style/SettingsSwitch"
+            android:text="@string/settings_sound_adaptive" />
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="14dp"
-            android:text="@string/settings_sound_adaptive_hint"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            style="@style/SettingsHint"
+            android:text="@string/settings_sound_adaptive_hint" />
+
+        <TextView
+            style="@style/SettingsHeader"
+            android:text="@string/settings_group_system" />
 
         <TextView
             android:id="@+id/btnCheckUpdate"
             style="@style/SettingsRow"
             android:text="@string/settings_check_update" />
-
-        <TextView
-            android:id="@+id/btnTheme"
-            style="@style/SettingsRow"
-            android:text="@string/settings_theme" />
-
-        <TextView
-            android:id="@+id/btnMusicApp"
-            style="@style/SettingsRow"
-            android:text="@string/settings_music_app" />
 
         <TextView
             android:id="@+id/btnHomeApp"
@@ -108,89 +156,6 @@
             android:id="@+id/btnAndroidSettings"
             style="@style/SettingsRow"
             android:text="@string/settings_android" />
-
-        <Switch
-            android:id="@+id/swMusicResume"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="6dp"
-            android:soundEffectsEnabled="false"
-            android:text="@string/settings_music_resume"
-            android:textColor="@color/text_primary"
-            android:textSize="17sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_music_resume_hint"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
-
-        <Switch
-            android:id="@+id/swMiniBar"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="6dp"
-            android:soundEffectsEnabled="false"
-            android:text="@string/settings_mini_bar"
-            android:textColor="@color/text_primary"
-            android:textSize="17sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_mini_bar_hint"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
-
-        <Switch
-            android:id="@+id/swWeather"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="6dp"
-            android:soundEffectsEnabled="false"
-            android:text="@string/settings_weather"
-            android:textColor="@color/text_primary"
-            android:textSize="17sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_weather_hint"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
-
-        <Switch
-            android:id="@+id/swCallsOnPhone"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="6dp"
-            android:soundEffectsEnabled="false"
-            android:text="@string/settings_calls_on_phone"
-            android:textColor="@color/text_primary"
-            android:textSize="17sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_calls_on_phone_hint"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
-
-        <Switch
-            android:id="@+id/swNavVoice"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="6dp"
-            android:soundEffectsEnabled="false"
-            android:text="@string/settings_nav_voice"
-            android:textColor="@color/text_primary"
-            android:textSize="17sp" />
-
-        <TextView
-            android:id="@+id/btnVoiceTest"
-            style="@style/SettingsRow"
-            android:text="@string/settings_voice_test" />
 
         <TextView
             android:id="@+id/btnDiagnostics"

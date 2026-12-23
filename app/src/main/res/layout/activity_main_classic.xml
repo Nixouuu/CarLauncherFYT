@@ -83,8 +83,6 @@
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:layout_gravity="center"
-                android:layout_marginLeft="30dp"
-                android:layout_marginBottom="30dp"
                 android:background="@drawable/bg_dot"
                 android:elevation="4dp"
                 android:visibility="gone" />
@@ -131,8 +129,7 @@
         android:layout_height="match_parent"
         android:layout_marginRight="8dp"
         android:layout_weight="62"
-        android:background="@drawable/bg_map"
-        android:clipToOutline="true">
+        android:background="@drawable/bg_map">
 
         <org.osmdroid.views.MapView
             android:id="@+id/mapView"
@@ -155,40 +152,39 @@
             android:paddingBottom="12dp"
             android:visibility="gone">
 
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+            <ImageView
+                android:id="@+id/imgNavArrow"
+                android:layout_width="72dp"
+                android:layout_height="72dp"
                 android:layout_marginRight="14dp"
-                android:gravity="center_horizontal"
-                android:minWidth="64dp"
-                android:orientation="vertical">
+                android:contentDescription="@null"
+                android:src="@drawable/ic_nav_arrow" />
 
-                <ImageView
-                    android:id="@+id/imgNavArrow"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_nav_arrow" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/tvNavDistance"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
                     android:textColor="@color/text_primary"
-                    android:textSize="18sp" />
-            </LinearLayout>
+                    android:textSize="30sp" />
 
-            <TextView
-                android:id="@+id/tvNavInstruction"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="2"
-                android:textColor="@color/text_primary"
-                android:textSize="20sp" />
+                <TextView
+                    android:id="@+id/tvNavInstruction"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="2"
+                    android:textColor="@color/text_primary"
+                    android:textSize="19sp" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Vitesse -->
@@ -232,7 +228,7 @@
             android:layout_height="50dp"
             android:layout_gravity="bottom|right"
             android:layout_marginRight="10dp"
-            android:layout_marginBottom="66dp"
+            android:layout_marginBottom="80dp"
             android:background="@drawable/bg_circle_dark"
             android:contentDescription="@string/recenter"
             android:scaleType="center"
@@ -244,7 +240,7 @@
         <LinearLayout
             android:id="@+id/btnSearchPlace"
             android:layout_width="wrap_content"
-            android:layout_height="48dp"
+            android:layout_height="60dp"
             android:layout_gravity="bottom|right"
             android:layout_margin="10dp"
             android:background="@drawable/bg_overlay_click"
@@ -261,7 +257,8 @@
                 android:layout_height="22dp"
                 android:layout_marginRight="8dp"
                 android:contentDescription="@null"
-                android:src="@drawable/ic_search" />
+                android:src="@drawable/ic_search"
+                android:tint="@color/text_primary" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -269,14 +266,14 @@
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/nav_where_to"
                 android:textColor="@color/text_primary"
-                android:textSize="16sp" />
+                android:textSize="18sp" />
         </LinearLayout>
 
         <!-- Barre de navigation : arrivée · durée · distance + Waze + arrêter -->
         <LinearLayout
             android:id="@+id/navBottomBar"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="66dp"
             android:layout_gravity="bottom"
             android:layout_marginLeft="106dp"
             android:layout_marginRight="10dp"
@@ -285,7 +282,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingLeft="16dp"
-            android:paddingRight="6dp"
+            android:paddingRight="8dp"
             android:visibility="gone">
 
             <TextView
@@ -295,29 +292,30 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
+                android:maxLines="2"
                 android:textColor="@color/text_primary"
-                android:textSize="16sp" />
+                android:textSize="18sp" />
 
             <TextView
                 android:id="@+id/btnNavWaze"
                 android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:layout_marginRight="6dp"
+                android:layout_height="50dp"
+                android:layout_marginLeft="12dp"
+                android:layout_marginRight="14dp"
                 android:background="@drawable/bg_chip"
                 android:gravity="center"
                 android:paddingLeft="14dp"
                 android:paddingRight="14dp"
                 android:soundEffectsEnabled="false"
                 android:text="@string/open_waze"
-                android:textColor="@color/accent_blue"
+                android:textColor="@color/text_primary"
                 android:textSize="15sp" />
 
             <TextView
                 android:id="@+id/btnNavStop"
                 android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_circle_red"
+                android:layout_height="50dp"
+                android:background="@drawable/bg_btn_stop"
                 android:gravity="center"
                 android:paddingLeft="16dp"
                 android:paddingRight="16dp"
@@ -332,7 +330,7 @@
             android:id="@+id/searchPanel"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#F21C1C1E"
+            android:background="#FF1C1C1E"
             android:clickable="true"
             android:orientation="vertical"
             android:padding="12dp"
@@ -368,7 +366,7 @@
                         android:inputType="textPostalAddress"
                         android:paddingLeft="10dp"
                         android:textColor="@color/text_primary"
-                        android:textColorHint="@color/text_muted"
+                        android:textColorHint="#A0A0A6"
                         android:textSize="18sp" />
                 </LinearLayout>
 
@@ -439,7 +437,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
+                android:gravity="top"
                 android:orientation="horizontal">
 
                 <ImageView
@@ -448,7 +446,6 @@
                     android:layout_height="96dp"
                     android:layout_marginRight="14dp"
                     android:background="@drawable/bg_art"
-                    android:clipToOutline="true"
                     android:contentDescription="@string/music_title"
                     android:scaleType="center"
                     android:src="@drawable/ic_music_placeholder" />
@@ -492,7 +489,7 @@
                         android:ellipsize="end"
                         android:maxLines="2"
                         android:text="@string/media_idle_artist"
-                        android:textColor="@color/text_secondary"
+                        android:textColor="#BFFFFFFF"
                         android:textSize="14sp" />
                 </LinearLayout>
             </LinearLayout>

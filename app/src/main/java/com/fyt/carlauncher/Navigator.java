@@ -16,6 +16,8 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.text.SpannableString;
+import android.text.style.RelativeSizeSpan;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -151,9 +153,10 @@ final class Navigator {
         active = true;
         banner.setVisibility(View.VISIBLE);
         bottomBar.setVisibility(View.VISIBLE);
+        liftAttribution(true);
         imgArrow.setImageResource(R.drawable.ic_turn);
         imgArrow.setRotation(0);
-        tvDistance.setText("");
+        showDistance("");
         tvInstruction.setText(R.string.nav_computing);
         tvEta.setText(name);
     }
@@ -220,6 +223,7 @@ final class Navigator {
         removeLines();
         banner.setVisibility(View.GONE);
         bottomBar.setVisibility(View.GONE);
+        liftAttribution(false);
         liveMap.setNavigationMode(false);
         clearDestination();
         if (tts != null) tts.stop();
@@ -430,7 +434,7 @@ final class Navigator {
             if (offRouteCount >= 2 && !routing && driving && moved
                     && SystemClock.elapsedRealtime() - lastRerouteAt > rerouteIntervalMs) {
                 tvInstruction.setText(R.string.nav_computing);
-                tvDistance.setText("");
+                showDistance("");
                 requestRoute(loc, false);
                 rerouteIntervalMs = Math.min(REROUTE_MAX_INTERVAL_MS, rerouteIntervalMs * 2);
             }
@@ -459,7 +463,7 @@ final class Navigator {
         liveMap.setNextManeuver(toManeuver);   // la carte s'ouvre pour montrer le virage à l'avance
 
         tvInstruction.setText(m.instruction);
-        tvDistance.setText(formatDistance(toManeuver));
+        showDistance(formatDistance(toManeuver));
         setArrow(m.type);
 
         // Voix : alerte à l'avance, puis consigne juste avant la manœuvre.
@@ -480,13 +484,27 @@ final class Navigator {
         double ratio = total > 0 ? remaining / total : 0;
         long secs = Math.round(route.timeSec * ratio);
         String eta = new SimpleDateFormat("HH:mm", Locale.FRENCH).format(new Date(System.currentTimeMillis() + secs * 1000));
-        tvEta.setText(activity.getString(R.string.nav_eta, eta, formatDuration(secs), formatDistance(remaining)));
+        String text = activity.getString(R.string.nav_eta, eta, formatDuration(secs), formatDistance(remaining));
+        SpannableString lines = new SpannableString(text);   // 2e ligne plus petite : l'heure d'arrivée d'abord
+        lines.setSpan(new RelativeSizeSpan(0.8f), text.indexOf('\n') + 1, text.length(), 0);
+        tvEta.setText(lines);
+    }
+
+    /** Sans distance (calcul, arrivée), la ligne disparaît et la consigne se centre. */
+    private void showDistance(String s) {
+        tvDistance.setText(s);
+        tvDistance.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    /** Mention légale de la carte : au-dessus de la barre du bas pendant le guidage, sinon elles se chevauchent. */
+    private void liftAttribution(boolean up) {
+        activity.findViewById(R.id.tvMapAttribution).setTranslationY(up ? -Keypad.dp(activity, 76) : 0);
     }
 
     private void arrive() {
         speak(activity.getString(R.string.nav_arrived));
         tvInstruction.setText(R.string.nav_arrived);
-        tvDistance.setText("");
+        showDistance("");
         imgArrow.setImageResource(R.drawable.ic_flag);
         imgArrow.setRotation(0);
         map.removeCallbacks(stopAfterArrival);

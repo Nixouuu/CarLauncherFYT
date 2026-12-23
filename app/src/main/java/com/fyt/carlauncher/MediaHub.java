@@ -340,7 +340,7 @@ final class MediaHub {
     }
 
     /** Vues en verre liquide de l'accueil, à redessiner quand la pochette change. */
-    static final int[] LIQUID = {R.id.dock, R.id.cardMusicPanel, R.id.cardInfo, R.id.btnPlayPause};
+    static final int[] LIQUID = {R.id.dock, R.id.cardMusicPanel, R.id.cardInfo};
 
     private static final float[] NO_ART = {0, 0};
     private float[] shownAmbient;

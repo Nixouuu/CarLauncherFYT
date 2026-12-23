@@ -51,26 +51,28 @@ final class HomeTheme {
                 map = a.findViewById(R.id.mapContainer), speed = a.findViewById(R.id.speedBox),
                 bar = a.findViewById(R.id.navBottomBar), banner = a.findViewById(R.id.navBanner),
                 recenter = a.findViewById(R.id.btnRecenter), search = a.findViewById(R.id.btnSearchPlace);
-        ImageButton play = a.findViewById(R.id.btnPlayPause);
+        View art = a.findViewById(R.id.imgAlbumArt);
+        // Coins arrondis : l'attribut XML clipToOutline est ignoré avant Android 12, il faut le faire ici.
+        map.setClipToOutline(true);
+        art.setClipToOutline(true);
+        // Blanc plein dans tous les styles : en verre, le bouton le plus utilisé se confondait avec la carte.
+        a.findViewById(R.id.btnPlayPause).setBackgroundResource(R.drawable.bg_circle_white);
         if (liquid) {
             Liquid.card(dock, root);
             Liquid.card(music, root);
             Liquid.card(info, root);
-            Liquid.bubble(play, root, 2f);
             map.setBackgroundResource(R.drawable.bg_map);
             map.setForeground(Glass.edge(a, 28));
             speed.setBackground(Glass.overlay(a, 18));
             bar.setBackground(Glass.overlay(a, 18));
-            banner.setBackground(Glass.tinted(a, 0xE62A9A5C, 0xF0145A33, 18));
+            banner.setBackground(Glass.tinted(a, 0xFF1A6E3F, 0xFF0F4A2A, 18));
             recenter.setBackground(Glass.button(a, 25));
-            search.setBackground(Glass.button(a, 25));
-            play.setColorFilter(0xFFFFFFFF);          // les icônes lecture et pause sont noires
+            search.setBackground(Glass.button(a, 30));
         } else {
             root.setBackground(null);                 // le fond noir de la fenêtre suffit
             dock.setBackground(null);
             music.setBackgroundResource(R.drawable.bg_card);
             if (info != null) info.setBackgroundResource(R.drawable.bg_card);
-            play.setBackgroundResource(R.drawable.bg_circle_white);
             map.setBackgroundResource(R.drawable.bg_card);
             map.setForeground(null);
             speed.setBackgroundResource(R.drawable.bg_overlay);
@@ -78,20 +80,20 @@ final class HomeTheme {
             banner.setBackgroundResource(R.drawable.bg_nav_banner);
             recenter.setBackgroundResource(R.drawable.bg_circle_dark);
             if (!isClassic(prefs)) search.setBackgroundResource(R.drawable.bg_circle_dark);
-            play.clearColorFilter();
         }
-        int pad = Keypad.dp(a, liquid ? 12 : 15);
+        int pad = Keypad.dp(a, isClassic(prefs) ? 15 : 12);
         for (int i = 0; i < TILES.length; i++) {
             View tile = a.findViewById(TILES[i]);
             tile.setBackgroundResource(liquid ? R.drawable.bg_dock_item : TILE_COLORS[i]);
             tile.setPadding(pad, pad, pad, pad);
         }
-        // Point du téléphone : contre l'icône en Liquide, au coin du carré en Normal.
-        int shift = liquid ? 0 : Keypad.dp(a, 7);
+        // Point « téléphone connecté » : sur le coin de l'icône en Liquide, sur le coin du carré sinon.
+        int shift = Keypad.dp(a, liquid ? 16 : 23);
         View dot = a.findViewById(R.id.dotPhone);
+        dot.setBackgroundResource(liquid ? R.drawable.bg_dot_liquid : R.drawable.bg_dot);
         dot.setTranslationX(shift);
         dot.setTranslationY(-shift);
-        ((TextView) a.findViewById(R.id.tvMusicSource)).setTextColor(liquid ? 0x99FFFFFF : 0xFFFA2D48);
+        ((TextView) a.findViewById(R.id.tvMusicSource)).setTextColor(liquid ? 0x99FFFFFF : 0xFFFF6B81);
     }
 
     /** Écran de choix par-dessus l'accueil. Il ne se ferme qu'en touchant un des deux styles. */
