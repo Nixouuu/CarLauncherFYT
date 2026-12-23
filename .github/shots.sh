@@ -1,6 +1,6 @@
 P=com.fyt.carlauncher; T=$1
-mkdir -p shots
-adb shell wm size 1024x600; adb shell wm density 160
+mkdir -p shots; adb shell wm size
+adb shell wm density 160
 adb shell settings put system font_scale 1.25
 adb shell settings put global policy_control immersive.navigation=*
 adb shell settings put secure location_providers_allowed +gps

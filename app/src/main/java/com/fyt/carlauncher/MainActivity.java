@@ -183,6 +183,8 @@ public class MainActivity extends Activity {
 
     void demoSettings() { openLauncherSettings(); }
 
+    void demoStop() { navigator.stop(); }
+
     void demoNav() { navigator.navigateTo("Vieux-Port de Montréal", 45.5075, -73.5520); }
 
     private void chooseTheme() {

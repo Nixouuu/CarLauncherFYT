@@ -29,6 +29,7 @@ final class Demo {
     static void run(MainActivity a, MediaHub hub, LiveMap map) {
         String s = a.getIntent().getStringExtra("state");
         if (s == null) return;
+        if (!s.equals("nav")) a.demoStop();
         Bitmap art = art(s.equals("light"));
         Handler h = new Handler();
         h.postDelayed(new Runnable() {
