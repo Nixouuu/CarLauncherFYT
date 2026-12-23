@@ -98,6 +98,7 @@ final class GlMap {
         // TextureView : la seule façon d'avoir les coins arrondis de la carte.
         MapboxMapOptions options = MapboxMapOptions.createFromAttributes(activity)
                 .textureMode(true).foregroundLoadColor(0xFF141923)
+                .setPrefetchesTiles(false)   // radio de 1 Go : pas de tuiles gardées d'avance
                 .compassEnabled(false).logoEnabled(false).attributionEnabled(false);
         view = new com.mapbox.mapboxsdk.maps.MapView(activity, options);
         view.onCreate(null);

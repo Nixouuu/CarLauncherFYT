@@ -191,7 +191,9 @@ final class PlaceSearch {
             }
             final StadiaApi.Place p = items.get(position);
             ((TextView) view.findViewById(R.id.tvPlaceName)).setText(p.name);
-            String sub = p.label;
+            // Le nom est déjà écrit au-dessus, et tout est au Canada ou presque.
+            String sub = p.label.startsWith(p.name + ", ") ? p.label.substring(p.name.length() + 2) : p.label;
+            if (sub.endsWith(", Canada")) sub = sub.substring(0, sub.length() - 8);
             if (p.distanceKm > 0) sub = Navigator.formatDistance(p.distanceKm * 1000) + " · " + sub;
             ((TextView) view.findViewById(R.id.tvPlaceLabel)).setText(sub);
             view.findViewById(R.id.btnPlaceWaze).setOnClickListener(v -> {

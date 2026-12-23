@@ -51,6 +51,20 @@ final class StadiaApi {
         final String instruction, alert, pre;
         final int beginIndex;
 
+        /** « dans Rue Belmont » devient « sur la rue Belmont ». */
+        static String natural(String s) {
+            return s.replaceAll("\\b(?:dans|sur) (Rue|Route|Place|Montée|Côte|Promenade|Ruelle)\\b", "sur la $1")
+                    .replaceAll("\\b(?:dans|sur) (Boulevard|Chemin|Rang|Pont|Quai|Croissant)\\b", "sur le $1")
+                    .replaceAll("\\b(?:dans|sur) (Avenue|Autoroute|Allée)\\b", "sur l’$1")
+                    .replace("sur la Rue", "sur la rue").replace("sur la Route", "sur la route").replace("sur la Place", "sur la place")
+                    .replace("sur la Montée", "sur la montée").replace("sur la Côte", "sur la côte")
+                    .replace("sur la Promenade", "sur la promenade").replace("sur la Ruelle", "sur la ruelle")
+                    .replace("sur le Boulevard", "sur le boulevard").replace("sur le Chemin", "sur le chemin")
+                    .replace("sur le Rang", "sur le rang").replace("sur le Pont", "sur le pont").replace("sur le Quai", "sur le quai")
+                    .replace("sur le Croissant", "sur le croissant").replace("sur l’Avenue", "sur l’avenue")
+                    .replace("sur l’Autoroute", "sur l’autoroute").replace("sur l’Allée", "sur l’allée");
+        }
+
         Maneuver(int type, String instruction, String alert, String pre, int beginIndex) {
             this.type = type;
             this.instruction = instruction;
@@ -144,9 +158,9 @@ final class StadiaApi {
                     for (int i = 0; i < ms.length(); i++) {
                         JSONObject m = ms.getJSONObject(i);
                         maneuvers.add(new Maneuver(m.optInt("type"),
-                                m.optString("instruction", ""),
-                                m.optString("verbal_transition_alert_instruction", ""),
-                                m.optString("verbal_pre_transition_instruction", m.optString("instruction", "")),
+                                natural(m.optString("instruction", "")),
+                                natural(m.optString("verbal_transition_alert_instruction", "")),
+                                natural(m.optString("verbal_pre_transition_instruction", m.optString("instruction", ""))),
                                 offset + m.optInt("begin_shape_index")));
                     }
                 }

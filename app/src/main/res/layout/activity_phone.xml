@@ -47,7 +47,7 @@
             android:paddingRight="20dp"
             android:soundEffectsEnabled="false"
             android:text="@string/back_home"
-            android:textColor="@color/accent_blue"
+            android:textColor="#6CB6FF"
             android:textSize="16sp" />
     </LinearLayout>
 
@@ -87,7 +87,7 @@
                     android:maxLines="1"
                     android:paddingLeft="44dp"
                     android:textColor="@color/text_primary"
-                    android:textColorHint="@color/text_muted"
+                    android:textColorHint="#A0A0A6"
                     android:textSize="30sp" />
 
                 <ImageButton

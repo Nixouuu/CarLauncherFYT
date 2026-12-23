@@ -27,7 +27,7 @@
     <string name="update_install">Installer</string>
     <string name="update_later">Plus tard</string>
     <string name="update_none">CarLauncher est à jour.</string>
-    <string name="update_check_failed">Vérification impossible : pas d’Internet ?</string>
+    <string name="update_check_failed">Vérification impossible : pas d’Internet?</string>
     <string name="settings_check_update">Vérifier les mises à jour (version %1$s)</string>
     <string name="update_failed">Échec du téléchargement de la mise à jour.</string>
     <string name="update_allow_install">Autorisez l’installation d’applications pour CarLauncher, puis réessayez.</string>
@@ -41,7 +41,7 @@
     <string name="settings_sound_enabled">Son au toucher</string>
     <string name="settings_sound_volume">Volume du son</string>
     <string name="settings_sound_adaptive">Volume constant</string>
-    <string name="settings_sound_adaptive_hint">Même niveau que la musique soit forte ou basse ; aucun son quand le volume est à 0</string>
+    <string name="settings_sound_adaptive_hint">Même niveau que la musique soit forte ou basse; aucun son quand le volume est à 0</string>
     <string name="settings_sound_test">Tester</string>
     <string name="settings_music_app">Application musique</string>
     <string name="settings_home_app">Changer d’application d’accueil</string>
@@ -75,13 +75,13 @@
     <string name="settings_diagnostics">Diagnostic de l’autoradio</string>
 
     <!-- Navigation -->
-    <string name="nav_where_to">Où aller ?</string>
+    <string name="nav_where_to">Où aller?</string>
     <string name="nav_search_hint">Adresse, commerce, lieu…</string>
     <string name="nav_recent">Récents</string>
     <string name="nav_results">Résultats</string>
     <string name="nav_searching">Recherche…</string>
     <string name="nav_no_result">Aucun résultat</string>
-    <string name="nav_search_error">Recherche impossible (pas d’Internet ?)</string>
+    <string name="nav_search_error">Recherche impossible (pas d’Internet?)</string>
     <string name="nav_type_address">Tapez une adresse ou un nom de lieu</string>
     <string name="nav_no_key">Recherche indisponible : clé Stadia manquante dans le build.</string>
     <string name="nav_waiting_gps">En attente du GPS…</string>
@@ -127,15 +127,15 @@
     <string name="settings_group_music">Musique</string>
     <string name="settings_group_phone">Téléphone et navigation</string>
     <string name="settings_group_system">Système</string>
-    <string name="setup_style">Quel style ?</string>
-    <string name="setup_map">Quelle carte ?</string>
-    <string name="setup_vehicle">Quel véhicule ?</string>
+    <string name="setup_style">Quel style?</string>
+    <string name="setup_map">Quelle carte?</string>
+    <string name="setup_vehicle">Quel véhicule?</string>
     <string name="setup_map_new">Nouvelle</string>
     <string name="setup_step">%1$d sur %2$d</string>
     <string name="setup_back">Retour</string>
-    <string name="setup_hint">Tout se change plus tard dans Réglages.</string>
-    <string name="vehicle_lancer">Lancer</string>
-    <string name="vehicle_auto">Autre auto</string>
+    <string name="setup_hint">Touchez votre choix. Tout se change plus tard dans Réglages.</string>
+    <string name="vehicle_lancer">Mitsubishi Lancer</string>
+    <string name="vehicle_auto">4x4</string>
     <string name="vehicle_arrow">Flèche</string>
     <string name="vehicle_point">Point</string>
 </resources>
