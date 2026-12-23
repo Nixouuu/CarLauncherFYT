@@ -65,7 +65,8 @@ final class Weather {
     Weather(Activity activity, SharedPreferences prefs) {
         this.activity = activity;
         this.prefs = prefs;
-        date = activity.findViewById(R.id.tvDate);
+        View dateGroup = activity.findViewById(R.id.dateGroup);   // style « Comme avant » : jour et date
+        date = dateGroup != null ? dateGroup : activity.findViewById(R.id.tvDate);
         group = activity.findViewById(R.id.weatherGroup);
         icon = activity.findViewById(R.id.imgWeather);
         tvTemp = activity.findViewById(R.id.tvTemp);
@@ -227,15 +228,16 @@ final class Weather {
     private void render() {
         boolean fresh = data != null && prefs.getBoolean(KEY_ENABLED, true)
                 && SystemClock.elapsedRealtime() - loadedAt < MAX_AGE_MS;
-        group.setVisibility(fresh ? View.VISIBLE : View.GONE);
+        if (group != null) group.setVisibility(fresh ? View.VISIBLE : View.GONE);
         boolean alert = fresh && data.alert != null;
         tvText.setVisibility(alert ? View.VISIBLE : View.GONE);
         date.setVisibility(alert ? View.GONE : View.VISIBLE);
         if (!fresh) return;
+        if (alert) tvText.setText(data.alert);
+        if (group == null) return;   // style « Comme avant » : seule l'alerte est affichée
         tvTemp.setText(degrees(data.temp));
         icon.setImageResource(iconOf(data.code, data.day));
         icon.setColorFilter(alert ? COLOR_ALERT : COLOR_NORMAL);
-        if (alert) tvText.setText(data.alert);
     }
 
     private static String degrees(double v) {

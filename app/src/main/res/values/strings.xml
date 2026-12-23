@@ -120,5 +120,9 @@
     <string name="theme_hint">Touche celui que tu veux. Tu peux changer plus tard dans Réglages.</string>
     <string name="theme_normal">Normal</string>
     <string name="theme_liquid">Liquide</string>
+    <string name="theme_classic">Comme avant</string>
+    <string name="phone_connected">Connecté</string>
+    <string name="phone_not_connected_short">Aucun téléphone connecté</string>
+    <string name="phone_keypad_contacts">Clavier et contacts</string>
     <string name="settings_theme">Style de l\'accueil : %1$s</string>
 </resources>

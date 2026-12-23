@@ -39,13 +39,13 @@
             android:id="@+id/themeNormal"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="10dp"
-            android:layout_marginRight="10dp"
+            android:layout_marginLeft="7dp"
+            android:layout_marginRight="7dp"
             android:layout_weight="1"
             android:background="@drawable/bg_theme_option"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:padding="12dp"
+            android:padding="10dp"
             android:soundEffectsEnabled="false">
 
             <ImageView
@@ -69,13 +69,13 @@
             android:id="@+id/themeLiquid"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="10dp"
-            android:layout_marginRight="10dp"
+            android:layout_marginLeft="7dp"
+            android:layout_marginRight="7dp"
             android:layout_weight="1"
             android:background="@drawable/bg_theme_option"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:padding="12dp"
+            android:padding="10dp"
             android:soundEffectsEnabled="false">
 
             <ImageView
@@ -91,6 +91,36 @@
                 android:layout_marginTop="12dp"
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/theme_liquid"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/themeClassic"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="7dp"
+            android:layout_marginRight="7dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_theme_option"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="10dp"
+            android:soundEffectsEnabled="false">
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/theme_classic"
+                android:src="@drawable/theme_classic" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/theme_classic"
                 android:textColor="@color/text_primary"
                 android:textSize="20sp" />
         </LinearLayout>

@@ -125,8 +125,7 @@ final class SettingsDialog {
             actions.checkUpdate();
         });
         android.widget.TextView btnTheme = root.findViewById(R.id.btnTheme);
-        btnTheme.setText(activity.getString(R.string.settings_theme, activity.getString(
-                HomeTheme.isLiquid(prefs) ? R.string.theme_liquid : R.string.theme_normal)));
+        btnTheme.setText(activity.getString(R.string.settings_theme, activity.getString(HomeTheme.label(prefs))));
         btnTheme.setOnClickListener(v -> {
             sound.play();
             dialog.dismiss();

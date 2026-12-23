@@ -48,6 +48,8 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_WAZE_PKG = "com.waze";
 
     private TextView tvClock, tvDate, tvNavInstruction;
+    /** Style « Comme avant » seulement, sinon null. */
+    private TextView tvDay, tvPhoneSub;
     private View navBanner, btnOtaUpdate, dotPhone;
     private String pendingUpdateUrl;
 
@@ -105,15 +107,17 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         configureOsmdroid();
-        setContentView(R.layout.activity_main);
-
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        setContentView(HomeTheme.layout(prefs));
+
         sound = ClickSound.get(this);
         Apps.preload(this);
 
         tvClock = findViewById(R.id.tvClock);
         tvDate = findViewById(R.id.tvDate);
         dotPhone = findViewById(R.id.dotPhone);
+        tvDay = findViewById(R.id.tvDay);
+        tvPhoneSub = findViewById(R.id.tvPhoneSub);
         tvNavInstruction = findViewById(R.id.tvNavInstruction);
         navBanner = findViewById(R.id.navBanner);
         btnOtaUpdate = findViewById(R.id.btnOtaUpdate);
@@ -224,6 +228,10 @@ public class MainActivity extends Activity {
         onLongTap(R.id.dockMusic, () -> openAppPicker(MediaHub.SLOT_MUSIC, music));
         onTap(R.id.dockPhone, this::openPhone);
         onLongTap(R.id.dockPhone, () -> launchSlot(SLOT_PHONE, phone));
+        if (findViewById(R.id.cardPhone) != null) {   // style « Comme avant »
+            onTap(R.id.cardPhone, this::openPhone);
+            onLongTap(R.id.cardPhone, () -> launchSlot(SLOT_PHONE, phone));
+        }
         onTap(R.id.dockApps, () -> {
             startActivity(new Intent(this, AppDrawerActivity.class));
             overridePendingTransition(0, 0);
@@ -473,7 +481,12 @@ public class MainActivity extends Activity {
     private void updateClock() {
         Date now = new Date();
         tvClock.setText(clockFormat.format(now));
-        tvDate.setText(dateFormat.format(now));
+        if (tvDay == null) {
+            tvDate.setText(dateFormat.format(now));
+        } else {
+            tvDay.setText(new SimpleDateFormat("EEEE", Locale.FRENCH).format(now));
+            tvDate.setText(new SimpleDateFormat("d MMM", Locale.FRENCH).format(now));
+        }
     }
 
     private void launchSlot(String slotKey, String slotName) {
@@ -533,7 +546,14 @@ public class MainActivity extends Activity {
 
     /** Point blanc sur le bouton Téléphone quand un téléphone est connecté. */
     private void refreshPhoneDot() {
-        dotPhone.setVisibility(fyt != null && fyt.isPhoneConnected() ? View.VISIBLE : View.GONE);
+        boolean connected = fyt != null && fyt.isPhoneConnected();
+        dotPhone.setVisibility(connected && tvPhoneSub == null ? View.VISIBLE : View.GONE);
+        if (tvPhoneSub == null) return;
+        if (connected) {
+            tvPhoneSub.setText(fyt.phoneName != null ? fyt.phoneName : getString(R.string.phone_connected));
+        } else {
+            tvPhoneSub.setText(fyt != null && fyt.isReady() ? R.string.phone_not_connected_short : R.string.phone_keypad_contacts);
+        }
     }
 
     /**

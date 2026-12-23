@@ -7,10 +7,13 @@ import android.view.ViewGroup;
 import android.widget.ImageButton;
 import android.widget.TextView;
 
-/** Les deux styles de l'accueil : « Normal » (cartes unies, icônes colorées) et « Liquide » (verre). */
+/**
+ * Les trois styles de l'accueil : « Normal » (cartes unies, icônes colorées), « Liquide » (verre) et
+ * « Comme avant » (disposition d'origine : petite pochette, cartes téléphone et date).
+ */
 final class HomeTheme {
 
-    private static final String KEY = "home_theme", NORMAL = "normal", LIQUID = "liquid";
+    private static final String KEY = "home_theme", NORMAL = "normal", LIQUID = "liquid", CLASSIC = "classic";
 
     private static final int[] TILES = {R.id.dockNav, R.id.dockMusic, R.id.dockPhone, R.id.dockApps,
             R.id.dockCarSystem, R.id.dockSettings};
@@ -22,11 +25,23 @@ final class HomeTheme {
     /** Faux tant que l'utilisateur n'a jamais choisi : l'écran de choix est alors obligatoire. */
     static boolean chosen(SharedPreferences prefs) {
         String v = prefs.getString(KEY, null);
-        return NORMAL.equals(v) || LIQUID.equals(v);
+        return NORMAL.equals(v) || LIQUID.equals(v) || CLASSIC.equals(v);
     }
 
     static boolean isLiquid(SharedPreferences prefs) {
         return LIQUID.equals(prefs.getString(KEY, NORMAL));
+    }
+
+    static boolean isClassic(SharedPreferences prefs) {
+        return CLASSIC.equals(prefs.getString(KEY, NORMAL));
+    }
+
+    static int layout(SharedPreferences prefs) {
+        return isClassic(prefs) ? R.layout.activity_main_classic : R.layout.activity_main;
+    }
+
+    static int label(SharedPreferences prefs) {
+        return isClassic(prefs) ? R.string.theme_classic : isLiquid(prefs) ? R.string.theme_liquid : R.string.theme_normal;
     }
 
     static void apply(Activity a, SharedPreferences prefs) {
@@ -54,7 +69,7 @@ final class HomeTheme {
             root.setBackground(null);                 // le fond noir de la fenêtre suffit
             dock.setBackground(null);
             music.setBackgroundResource(R.drawable.bg_card);
-            info.setBackgroundResource(R.drawable.bg_card);
+            if (info != null) info.setBackgroundResource(R.drawable.bg_card);
             play.setBackgroundResource(R.drawable.bg_circle_white);
             map.setBackgroundResource(R.drawable.bg_card);
             map.setForeground(null);
@@ -62,7 +77,7 @@ final class HomeTheme {
             bar.setBackgroundResource(R.drawable.bg_overlay);
             banner.setBackgroundResource(R.drawable.bg_nav_banner);
             recenter.setBackgroundResource(R.drawable.bg_circle_dark);
-            search.setBackgroundResource(R.drawable.bg_circle_dark);
+            if (!isClassic(prefs)) search.setBackgroundResource(R.drawable.bg_circle_dark);
             play.clearColorFilter();
         }
         int pad = Keypad.dp(a, liquid ? 12 : 15);
@@ -84,16 +99,20 @@ final class HomeTheme {
         ViewGroup content = a.findViewById(android.R.id.content);
         if (content.findViewById(R.id.themeChooser) != null) return;
         View panel = a.getLayoutInflater().inflate(R.layout.view_theme_chooser, content, false);
-        View normal = panel.findViewById(R.id.themeNormal), liquid = panel.findViewById(R.id.themeLiquid);
-        if (chosen(prefs)) (isLiquid(prefs) ? liquid : normal).setSelected(true);
+        View normal = panel.findViewById(R.id.themeNormal), liquid = panel.findViewById(R.id.themeLiquid),
+                classic = panel.findViewById(R.id.themeClassic);
+        if (chosen(prefs)) (isClassic(prefs) ? classic : isLiquid(prefs) ? liquid : normal).setSelected(true);
         View.OnClickListener pick = v -> {
             sound.play();
-            prefs.edit().putString(KEY, v == liquid ? LIQUID : NORMAL).apply();
+            boolean wasClassic = isClassic(prefs);
+            prefs.edit().putString(KEY, v == classic ? CLASSIC : v == liquid ? LIQUID : NORMAL).apply();
             content.removeView(panel);
-            changed.run();
+            if (wasClassic != isClassic(prefs)) a.recreate();   // l'autre disposition a ses propres vues
+            else changed.run();
         };
         normal.setOnClickListener(pick);
         liquid.setOnClickListener(pick);
+        classic.setOnClickListener(pick);
         content.addView(panel);
     }
 }
