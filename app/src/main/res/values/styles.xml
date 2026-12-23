@@ -60,7 +60,6 @@
     </style>
 
     <style name="DockTile">
-        <item name="android:focusable">false</item>
         <item name="android:layout_width">58dp</item>
         <item name="android:layout_height">58dp</item>
         <item name="android:soundEffectsEnabled">false</item>

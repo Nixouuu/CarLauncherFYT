@@ -85,6 +85,7 @@ final class HomeTheme {
             View tile = a.findViewById(TILES[i]);
             tile.setBackgroundResource(liquid ? R.drawable.bg_dock_item : TILE_COLORS[i]);
             tile.setPadding(pad, pad, pad, pad);
+            tile.setFocusable(false);   // ImageButton le force à true : la 1re icône restait surlignée
         }
         // Point « téléphone connecté » : sur le coin de l'icône en Liquide, sur le coin du carré sinon.
         int shift = Keypad.dp(a, liquid ? 16 : 23);

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- scrollIndicators : un trait sépare le titre et le bouton du contenu qui défile dessous. -->
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingTop="12dp">
+
+<ScrollView
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:scrollIndicators="top|bottom"
@@ -163,3 +168,4 @@
             android:text="@string/settings_diagnostics" />
     </LinearLayout>
 </ScrollView>
+</FrameLayout>
