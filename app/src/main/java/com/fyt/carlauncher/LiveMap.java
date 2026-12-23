@@ -462,10 +462,14 @@ final class LiveMap implements LocationListener {
         if (hasPosition) applyFrame(shownLat, shownLon, shownBearing);
         if (Double.isNaN(zoom)) return;
         startZoom(map.getZoomLevelDouble(), zoom);
-        if (hasPosition && visible && !animating) {   // à l'arrêt, rien d'autre ne fait avancer le zoom
-            animateTo(shownLat, shownLon, shownBearing, 0);
-            animDurationMs = (long) (ZOOM_S * 1300);
-        }
+        keepZooming();
+    }
+
+    /** Sans déplacement en cours, rien d'autre ne fait avancer le zoom : on l'anime sur place. */
+    private void keepZooming() {
+        if (!zooming || !hasPosition || !visible || animating) return;
+        animateTo(shownLat, shownLon, shownBearing, 0);
+        animDurationMs = (long) (ZOOM_S * 1300);
     }
 
     private void setFollowing(boolean follow) {
@@ -666,7 +670,8 @@ final class LiveMap implements LocationListener {
         // Vitesse affichée immédiatement, telle que mesurée (plus d'interpolation sur 1 s).
         showSpeed(targetSpeed);
         // Vitesse lissée pour le zoom : un coup de frein bref ne fait pas zoomer la carte.
-        if (targetSpeed >= 0) zoomSpeedMs += 0.35 * (targetSpeed / 3.6 - zoomSpeedMs);
+        // Plafonnée : une position aberrante donnerait une vitesse énorme et ouvrirait toute la carte.
+        if (targetSpeed >= 0) zoomSpeedMs += 0.35 * (Math.min(targetSpeed, 160f) / 3.6 - zoomSpeedMs);
 
         long dtMs = (loc.getElapsedRealtimeNanos() - lastFix.getElapsedRealtimeNanos()) / 1_000_000L;
 
@@ -725,6 +730,7 @@ final class LiveMap implements LocationListener {
         if (dtMs <= 0 || dtMs > 5000 || jump[0] > 500f) {
             stopGlide();
             applyFrame(toLat, toLon, toBearing);
+            keepZooming();
             return;
         }
         animateTo(toLat, toLon, toBearing, dtMs);
