@@ -194,7 +194,7 @@ public class MainActivity extends Activity {
                 stoppedSeconds = 0;
                 if (setupOffered) Setup.close(MainActivity.this);
                 setupOffered = false;
-            } else if (!setupOffered && liveMap.isStopped() && !navigator.isActive() && ++stoppedSeconds >= 10) {
+            } else if (!setupOffered && liveMap.isStopped() && !navigator.isActive() && ++stoppedSeconds >= 2) {
                 setupOffered = true;
                 chooseTheme();
             }
