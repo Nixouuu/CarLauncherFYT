@@ -312,12 +312,29 @@ final class MediaHub {
         if (art != null) {
             imgArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
             imgArt.setImageBitmap(art);
+            applyAmbient(Ambient.of(art));
         } else {
             showPlaceholderArt();
         }
     }
 
+    /** Carte et barre de progression à la couleur de la pochette. Sans pochette : rose de la musique. */
+    private void applyAmbient(float[] hs) {
+        if (hs == null) hs = NO_ART;
+        if (java.util.Arrays.equals(hs, shownAmbient)) return;
+        shownAmbient = hs;
+        activity.findViewById(R.id.cardMusicPanel)
+                .setBackground(Ambient.card(activity, Ambient.top(hs), Ambient.bottom(hs)));
+        int light = Ambient.light(hs);
+        tvSource.setTextColor(light);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(light));
+    }
+
+    private static final float[] NO_ART = {345, 0.6f};
+    private float[] shownAmbient;
+
     private void showPlaceholderArt() {
+        applyAmbient(NO_ART);
         imgArt.setScaleType(ImageView.ScaleType.CENTER);
         imgArt.setImageResource(R.drawable.ic_music_placeholder);
     }
