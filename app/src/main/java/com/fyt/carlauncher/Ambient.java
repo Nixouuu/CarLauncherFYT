@@ -55,7 +55,7 @@ final class Ambient {
 
     /** Fond sans pochette : couleur vive mais assez sombre pour du texte blanc. */
     static int top(float[] hs) {
-        return hs[1] == 0 ? 0xFF48484C : hsv(hs[0], clamp(hs[1], 0.45f, 0.8f), 0.5f);
+        return hs[1] == 0 ? 0xFF34343A : hsv(hs[0], clamp(hs[1], 0.45f, 0.8f), 0.5f);
     }
 
     static int bottom(float[] hs) {
