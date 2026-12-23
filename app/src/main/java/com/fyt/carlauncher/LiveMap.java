@@ -836,7 +836,8 @@ final class LiveMap implements LocationListener {
                         animFromLon + (animToLon - animFromLon) * f,
                         animFromBearing + animBearingDelta * f);
             }
-            if (f < 1f) Choreographer.getInstance().postFrameCallback(this);
+            // Le zoom peut durer plus longtemps que le déplacement (auto arrêtée).
+            if (f < 1f || zooming) Choreographer.getInstance().postFrameCallback(this);
             else animating = false;
         }
     };

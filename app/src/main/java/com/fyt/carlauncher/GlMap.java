@@ -10,19 +10,19 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
-import org.maplibre.android.MapLibre;
-import org.maplibre.android.camera.CameraPosition;
-import org.maplibre.android.camera.CameraUpdateFactory;
-import org.maplibre.android.geometry.LatLng;
-import org.maplibre.android.maps.MapLibreMap;
-import org.maplibre.android.maps.MapLibreMapOptions;
-import org.maplibre.android.maps.Style;
-import org.maplibre.android.style.layers.LineLayer;
-import org.maplibre.android.style.layers.Property;
-import org.maplibre.android.style.layers.PropertyFactory;
-import org.maplibre.android.style.sources.GeoJsonSource;
-import org.maplibre.geojson.LineString;
-import org.maplibre.geojson.Point;
+import com.mapbox.mapboxsdk.Mapbox;
+import com.mapbox.mapboxsdk.camera.CameraPosition;
+import com.mapbox.mapboxsdk.camera.CameraUpdateFactory;
+import com.mapbox.mapboxsdk.geometry.LatLng;
+import com.mapbox.mapboxsdk.maps.MapboxMap;
+import com.mapbox.mapboxsdk.maps.MapboxMapOptions;
+import com.mapbox.mapboxsdk.maps.Style;
+import com.mapbox.mapboxsdk.style.layers.LineLayer;
+import com.mapbox.mapboxsdk.style.layers.Property;
+import com.mapbox.mapboxsdk.style.layers.PropertyFactory;
+import com.mapbox.mapboxsdk.style.sources.GeoJsonSource;
+import com.mapbox.geojson.LineString;
+import com.mapbox.geojson.Point;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.util.TileSystem;
 import org.osmdroid.views.MapView;
@@ -61,10 +61,10 @@ final class GlMap {
     private final SharedPreferences prefs;
     private final Listener listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final org.maplibre.android.maps.MapView view;
+    private final com.mapbox.mapboxsdk.maps.MapView view;
     private final ImageView car;
     private final Vehicle vehicle;
-    private MapLibreMap map;
+    private MapboxMap map;
     private GeoJsonSource routeSource;
     private List<GeoPoint> route;
     private boolean visible, rendered, destroyed;
@@ -94,12 +94,12 @@ final class GlMap {
         // Écrit tout de suite : un plantage de la puce graphique ne laisse pas le temps de le noter après.
         prefs.edit().putInt(KEY_VERSION, BuildConfig.VERSION_CODE).putInt(KEY_FAILS, fails + 1).commit();
 
-        MapLibre.getInstance(activity.getApplicationContext());
+        Mapbox.getInstance(activity.getApplicationContext());
         // TextureView : la seule façon d'avoir les coins arrondis de la carte.
-        MapLibreMapOptions options = MapLibreMapOptions.createFromAttributes(activity)
+        MapboxMapOptions options = MapboxMapOptions.createFromAttributes(activity)
                 .textureMode(true).foregroundLoadColor(0xFF141923)
                 .compassEnabled(false).logoEnabled(false).attributionEnabled(false);
-        view = new org.maplibre.android.maps.MapView(activity, options);
+        view = new com.mapbox.mapboxsdk.maps.MapView(activity, options);
         view.onCreate(null);
         view.setMaximumFps(30);
         ViewGroup parent = (ViewGroup) osm.getParent();
