@@ -181,7 +181,7 @@ public class MainActivity extends Activity {
         cfg.setTileFileSystemCacheTrimBytes(250L * 1024 * 1024);
     }
 
-    void demoSettings() { openSettings(); }
+    void demoSettings() { openLauncherSettings(); }
 
     void demoNav() { navigator.navigateTo("Vieux-Port de Montréal", 45.5075, -73.5520); }
 
