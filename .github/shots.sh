@@ -68,6 +68,13 @@ else
   adb shell am start -W -n $P/.MainActivity --es theme normal --es state music --es oldmap 1 --es v auto >/dev/null
   for i in $(seq 20); do adb emu geo fix $(awk "BEGIN{print -73.5673+$i*0.00012}") 45.5017 30 8 30 >/dev/null; sleep 1; done
   cap ancienne-carte
+  for v in old new; do
+    adb shell am force-stop $P
+    x=""; [ $v = old ] && x="--es oldmap 1 --es v arrow"
+    adb shell am start -W -n $P/.MainActivity --es theme normal --es state nav $x >/dev/null
+    for i in $(seq 32); do adb emu geo fix -73.5673 45.5017 >/dev/null; sleep 1; done
+    cap carte-$v
+  done
 fi
 find shots -name '*.log' -size -2c -delete
 ls -l shots
