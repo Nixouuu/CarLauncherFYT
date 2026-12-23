@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
         configureOsmdroid();
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String demo = getIntent().getStringExtra("theme");
-        if (demo != null) prefs.edit().putString("home_theme", demo).commit();
+        if (demo != null && savedInstanceState == null) prefs.edit().putString("home_theme", demo).commit();
         setContentView(HomeTheme.layout(prefs));
 
         sound = ClickSound.get(this);
