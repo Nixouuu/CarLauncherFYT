@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
     private static final String SLOT_STOCK_HOME = "slot_stock_home";
     private static final String DEFAULT_WAZE_PKG = "com.waze";
 
-    private TextView tvClock, tvDay, tvDate, tvNavInstruction;
+    private TextView tvClock, tvDate, tvNavInstruction;
     private View navBanner, btnOtaUpdate, dotPhone;
     private String pendingUpdateUrl;
 
@@ -61,8 +61,7 @@ public class MainActivity extends Activity {
     private Weather weather;
 
     private final SimpleDateFormat clockFormat = new SimpleDateFormat("HH:mm", Locale.FRENCH);
-    private final SimpleDateFormat dayFormat = new SimpleDateFormat("EEEE", Locale.FRENCH);
-    private final SimpleDateFormat dateFormat = new SimpleDateFormat("d MMM", Locale.FRENCH);
+    private final SimpleDateFormat dateFormat = new SimpleDateFormat("EEE d MMM", Locale.FRENCH);
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private final BroadcastReceiver timeReceiver = new BroadcastReceiver() {
@@ -113,7 +112,6 @@ public class MainActivity extends Activity {
         Apps.preload(this);
 
         tvClock = findViewById(R.id.tvClock);
-        tvDay = findViewById(R.id.tvDay);
         tvDate = findViewById(R.id.tvDate);
         dotPhone = findViewById(R.id.dotPhone);
         tvNavInstruction = findViewById(R.id.tvNavInstruction);
@@ -176,9 +174,10 @@ public class MainActivity extends Activity {
     }
 
     private void applyGlass() {
-        findViewById(R.id.dock).setBackground(Glass.card(this));
-        findViewById(R.id.cardMusicPanel).setBackground(Glass.card(this));
-        findViewById(R.id.mapContainer).setForeground(Glass.edge(this));
+        View root = findViewById(R.id.homeRoot);
+        for (int id : new int[]{R.id.dock, R.id.cardMusicPanel, R.id.cardInfo}) Liquid.card(findViewById(id), root);
+        Liquid.bubble(findViewById(R.id.btnPlayPause), root, 2f);
+        findViewById(R.id.mapContainer).setForeground(Glass.edge(this, 28));
         findViewById(R.id.speedBox).setBackground(Glass.overlay(this, 18));
         findViewById(R.id.navBottomBar).setBackground(Glass.overlay(this, 18));
         findViewById(R.id.btnRecenter).setBackground(Glass.button(this, 25));
@@ -476,7 +475,6 @@ public class MainActivity extends Activity {
     private void updateClock() {
         Date now = new Date();
         tvClock.setText(clockFormat.format(now));
-        tvDay.setText(dayFormat.format(now));
         tvDate.setText(dateFormat.format(now));
     }
 

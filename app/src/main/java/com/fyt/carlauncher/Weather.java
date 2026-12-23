@@ -24,7 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Météo de l'accueil (Open-Meteo, sans clé) : température, temps qu'il fait, alerte neige ou verglas.
+ * Météo de l'accueil (Open-Meteo, sans clé) : icône et température. Une alerte neige ou glace remplace la date.
  *
  * Ce sont des prévisions, pas un capteur de route. La position envoyée est arrondie à environ 10 km, et des
  * données trop vieilles sont cachées plutôt qu'affichées comme actuelles.
@@ -37,26 +37,24 @@ final class Weather {
     private static final long MAX_AGE_MS = 90 * 60_000;
     /** Alerte seulement pour les 3 prochaines heures, et si la pluie ou la neige est assez probable. */
     private static final int HORIZON_H = 3, MIN_PROBABILITY = 30;
-    private static final int COLOR_NORMAL = 0xD9FFFFFF, COLOR_ALERT = 0xFFFFD60A;
+    private static final int COLOR_NORMAL = 0xFFFFFFFF, COLOR_ALERT = 0xFFFFD60A;
 
     private static final ExecutorService EXEC = Executors.newSingleThreadExecutor();
 
     private static final class Data {
-        double temp, feels;
+        double temp;
         int code;
         boolean day;
         /** null si rien à signaler. */
         String alert;
-        boolean ice;
     }
 
     private final Activity activity;
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final View group, card;
+    private final View group, date;
     private final ImageView icon;
-    private final TextView tvTemp, tvText, tvDay;
-    private int[] shownSky;
+    private final TextView tvTemp, tvText;
 
     private Data data;
     private long loadedAt, triedAt;
@@ -67,12 +65,11 @@ final class Weather {
     Weather(Activity activity, SharedPreferences prefs) {
         this.activity = activity;
         this.prefs = prefs;
-        card = activity.findViewById(R.id.cardInfo);
+        date = activity.findViewById(R.id.tvDate);
         group = activity.findViewById(R.id.weatherGroup);
         icon = activity.findViewById(R.id.imgWeather);
         tvTemp = activity.findViewById(R.id.tvTemp);
         tvText = activity.findViewById(R.id.tvWeatherText);
-        tvDay = activity.findViewById(R.id.tvDay);
         render();
     }
 
@@ -95,7 +92,7 @@ final class Weather {
             try {
                 d = parse(new JSONObject(get(String.format(Locale.US,
                         "https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f"
-                                + "&current=temperature_2m,apparent_temperature,weather_code,is_day"
+                                + "&current=temperature_2m,weather_code,is_day"
                                 + "&hourly=temperature_2m,weather_code,precipitation_probability"
                                 + "&past_hours=3&forecast_hours=5&timeformat=unixtime", lat, lon))));
             } catch (Exception e) {
@@ -194,7 +191,6 @@ final class Weather {
         JSONObject cur = json.getJSONObject("current");
         Data d = new Data();
         d.temp = cur.getDouble("temperature_2m");
-        d.feels = cur.getDouble("apparent_temperature");
         d.code = cur.getInt("weather_code");
         d.day = cur.getInt("is_day") == 1;
         long now = cur.getLong("time");
@@ -218,11 +214,10 @@ final class Weather {
         long when = danger[1];
         if (worst != NONE) {
             String what = worst == FREEZING_RAIN ? "Verglas possible"
-                    : worst == BLACK_ICE ? "Route glacée possible"
+                    : worst == BLACK_ICE ? "Glace possible"
                     : worst == HEAVY_SNOW ? "Forte neige" : "Neige";
-            d.alert = when == 0 ? what + (worst <= HEAVY_SNOW ? " en ce moment" : "")
-                    : what + " vers " + new SimpleDateFormat("H 'h'", Locale.FRENCH).format(new Date(when * 1000));
-            d.ice = worst >= BLACK_ICE;
+            d.alert = what + (when == 0 ? "\nen ce moment"
+                    : "\nvers " + new SimpleDateFormat("H 'h'", Locale.FRENCH).format(new Date(when * 1000)));
         }
         return d;
     }
@@ -233,26 +228,14 @@ final class Weather {
         boolean fresh = data != null && prefs.getBoolean(KEY_ENABLED, true)
                 && SystemClock.elapsedRealtime() - loadedAt < MAX_AGE_MS;
         group.setVisibility(fresh ? View.VISIBLE : View.GONE);
-        tvText.setVisibility(fresh ? View.VISIBLE : View.GONE);
-        int[] sky = !fresh ? SKY_NONE : data.ice ? SKY_ICE : skyOf(data.code, data.day);
-        if (sky != shownSky) {
-            shownSky = sky;
-            card.setBackground(sky == SKY_NONE ? Glass.card(activity)
-                    : Glass.tinted(activity, sky[0], sky[1], 20));
-        }
-        tvDay.setTextColor(fresh ? COLOR_NORMAL : 0xFFFF453A);
+        boolean alert = fresh && data.alert != null;
+        tvText.setVisibility(alert ? View.VISIBLE : View.GONE);
+        date.setVisibility(alert ? View.GONE : View.VISIBLE);
         if (!fresh) return;
         tvTemp.setText(degrees(data.temp));
         icon.setImageResource(iconOf(data.code, data.day));
-        if (data.alert != null) {
-            tvText.setText(data.alert);
-            tvText.setTextColor(COLOR_ALERT);
-        } else {
-            String text = label(data.code, data.day);
-            if (Math.abs(data.feels - data.temp) >= 3) text += " · ressenti " + degrees(data.feels);
-            tvText.setText(text);
-            tvText.setTextColor(COLOR_NORMAL);
-        }
+        icon.setColorFilter(alert ? COLOR_ALERT : COLOR_NORMAL);
+        if (alert) tvText.setText(data.alert);
     }
 
     private static String degrees(double v) {
@@ -260,43 +243,13 @@ final class Weather {
         return (r < 0 ? "−" : "") + Math.abs(r) + "°";
     }
 
-    // Teintes du verre : {haut, bas}, assez sombres pour du texte blanc.
-    private static final int[] SKY_NONE = {0xC82C2C2E, 0xC81C1C1E}, SKY_ICE = {0xC87A5600, 0xC82E2200},
-            SKY_SUN = {0xC81F74D6, 0xC80D3C80}, SKY_NIGHT = {0xC82F2C6E, 0xC810122E},
-            SKY_CLOUD = {0xC84E5D73, 0xC8252C38}, SKY_CLOUD_NIGHT = {0xC8343B52, 0xC8171A26},
-            SKY_RAIN = {0xC82C5878, 0xC813222E}, SKY_SNOW = {0xC83F5F82, 0xC81D2C3F};
-
-    private static int[] skyOf(int c, boolean day) {
-        if (isSnow(c) || isFreezing(c)) return SKY_SNOW;
-        if (isRain(c)) return SKY_RAIN;
-        if (c == 3 || c == 45 || c == 48) return day ? SKY_CLOUD : SKY_CLOUD_NIGHT;
-        return day ? SKY_SUN : SKY_NIGHT;
-    }
-
     private static int iconOf(int c, boolean day) {
-        if (isFreezing(c)) return R.drawable.ic_w_ice;
-        if (isSnow(c)) return R.drawable.ic_w_snow;
+        if (isFreezing(c) || isSnow(c)) return R.drawable.ic_w_snow;
         if (c >= 95) return R.drawable.ic_w_storm;
         if (isRain(c)) return R.drawable.ic_w_rain;
         if (c == 45 || c == 48) return R.drawable.ic_w_fog;
-        if (c == 3) return R.drawable.ic_w_cloud;
-        if (c == 2) return day ? R.drawable.ic_w_partly : R.drawable.ic_w_cloud;
+        if (c == 2 || c == 3) return R.drawable.ic_w_cloud;
         return day ? R.drawable.ic_w_sun : R.drawable.ic_w_moon;
-    }
-
-    private static String label(int c, boolean day) {
-        if (isFreezing(c)) return "Pluie verglaçante";
-        if (c == 75 || c == 86) return "Forte neige";
-        if (isSnow(c)) return "Neige";
-        if (c >= 95) return "Orage";
-        if (c >= 51 && c <= 55) return "Bruine";
-        if (c == 65 || c == 82) return "Forte pluie";
-        if (isRain(c)) return "Pluie";
-        if (c == 45 || c == 48) return "Brouillard";
-        if (c == 3) return "Couvert";
-        if (c == 2) return "Nuageux";
-        if (c == 1) return "Peu nuageux";
-        return day ? "Ensoleillé" : "Ciel dégagé";
     }
 
     /** Pour le diagnostic : aucune position. */

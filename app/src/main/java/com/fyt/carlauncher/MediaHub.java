@@ -81,6 +81,7 @@ final class MediaHub {
         tvArtist = activity.findViewById(R.id.tvTrackArtist);
         imgArt = activity.findViewById(R.id.imgAlbumArt);
         btnPlay = activity.findViewById(R.id.btnPlayPause);
+        btnPlay.setColorFilter(0xFFFFFFFF);   // icônes noires au départ
         progress = activity.findViewById(R.id.progressTrack);
         btnAccess = activity.findViewById(R.id.btnEnableMediaAccess);
     }
@@ -318,7 +319,7 @@ final class MediaHub {
         }
     }
 
-    /** Fond de l'écran et barre de progression à la couleur de la pochette. Sans pochette : rose de la musique. */
+    /** Fond de l'écran tiré de la pochette. Sans pochette : gris foncé. */
     private void applyAmbient(Bitmap art) {
         float[] hs = art != null ? Ambient.of(art) : null;
         if (hs == null) {
@@ -328,13 +329,19 @@ final class MediaHub {
         // Les apps renvoient souvent les mêmes infos : on ne refait rien si la pochette est la même.
         if (java.util.Arrays.equals(hs, shownAmbient)) return;
         shownAmbient = hs;
-        activity.findViewById(R.id.homeRoot).setBackground(Ambient.backdrop(activity, art, hs));
-        int light = Ambient.light(hs);
-        tvSource.setTextColor(light);
-        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(light));
+        int[] px = Ambient.backPixels(art, hs);
+        Liquid.setBack(px);
+        activity.findViewById(R.id.homeRoot).setBackground(Ambient.backdrop(activity, px));
+        for (int id : LIQUID) {
+            View v = activity.findViewById(id);
+            if (v.getBackground() != null) v.getBackground().invalidateSelf();
+        }
     }
 
-    private static final float[] NO_ART = {345, 0.6f};
+    /** Vues en verre liquide de l'accueil, à redessiner quand la pochette change. */
+    static final int[] LIQUID = {R.id.dock, R.id.cardMusicPanel, R.id.cardInfo, R.id.btnPlayPause};
+
+    private static final float[] NO_ART = {0, 0};
     private float[] shownAmbient;
 
     private void showPlaceholderArt() {

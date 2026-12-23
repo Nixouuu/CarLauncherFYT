@@ -14,9 +14,8 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.RippleDrawable;
 
 /**
- * Effet verre : fond translucide, reflet en haut, bord qui accroche la lumière dans deux coins.
- * Le flou n'est pas calculé en direct (Android 8.1 ne le permet pas, et la radio est trop lente) : le fond de
- * l'écran est déjà flou, voir Ambient.backdrop().
+ * Verre simple, pour ce qui flotte par-dessus la carte ou une autre app : ce qui est derrière bouge, alors on ne
+ * peut pas le déformer comme Liquid (trop lourd pour la radio).
  */
 final class Glass extends Drawable {
 
@@ -37,11 +36,6 @@ final class Glass extends Drawable {
         edge.setStrokeWidth(stroke);
     }
 
-    /** Carte posée sur le fond flou. */
-    static Glass card(Context c) {
-        return new Glass(c, 0x2EFFFFFF, 0x12FFFFFF, 20, false);
-    }
-
     static Glass tinted(Context c, int top, int bottom, float radiusDp) {
         return new Glass(c, top, bottom, radiusDp, false);
     }
@@ -51,9 +45,9 @@ final class Glass extends Drawable {
         return new Glass(c, 0xC22A2D34, 0xD6141619, radiusDp, false);
     }
 
-    /** Bord seul, pour la carte routière. */
-    static Glass edge(Context c) {
-        return new Glass(c, 0, 0, 20, true);
+    /** Bord seul, pour la carte routière et les icônes. */
+    static Glass edge(Context c, float radiusDp) {
+        return new Glass(c, 0, 0, radiusDp, true);
     }
 
     static Drawable button(Context c, float radiusDp) {
@@ -68,7 +62,7 @@ final class Glass extends Drawable {
         sheen.setShader(new LinearGradient(0, b.top, 0, b.top + Math.min(b.height() * 0.5f, radius * 2.2f),
                 0x24FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
         edge.setShader(new LinearGradient(b.left, b.top, b.right, b.bottom,
-                new int[]{0xB3FFFFFF, 0x2EFFFFFF, 0x1AFFFFFF, 0x73FFFFFF},
+                new int[]{0x80FFFFFF, 0x24FFFFFF, 0x14FFFFFF, 0x4DFFFFFF},
                 new float[]{0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP));
     }
 

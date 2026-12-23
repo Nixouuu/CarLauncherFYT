@@ -5,7 +5,6 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 
 /** Couleurs d'ambiance de l'accueil : fond flou et teintes tirés de la pochette. Aucune animation. */
@@ -15,71 +14,28 @@ final class Ambient {
 
     private Ambient() {}
 
-    private static final int BACK_W = 48, BACK_H = 28;
-    /** Assez sombre pour du texte blanc, même avec une pochette toute blanche. */
-    private static final float BACK_LIGHT = 0.38f, BACK_MAX = 62f;
-
-    /**
-     * Fond de l'écran : pochette floue et assombrie. Le flou est fait sur 48 x 28 pixels puis étiré par la puce
-     * graphique : presque gratuit, et une seule fois par chanson.
-     */
-    static Drawable backdrop(Context c, Bitmap art, float[] hs) {
+    /** Fond de l'écran : pochette floue et assombrie, ou taches de couleur s'il n'y en a pas. */
+    static int[] backPixels(Bitmap art, float[] hs) {
         if (art != null) {
             try {
-                Bitmap small = Bitmap.createScaledBitmap(art, BACK_W, BACK_W, true);
-                int[] px = new int[BACK_W * BACK_H];
-                small.getPixels(px, 0, BACK_W, 0, (BACK_W - BACK_H) / 2, BACK_W, BACK_H);
+                Bitmap small = Bitmap.createScaledBitmap(art, Lens.BACK_W, Lens.BACK_W, true);
+                int[] px = new int[Lens.BACK_W * Lens.BACK_H];
+                small.getPixels(px, 0, Lens.BACK_W, 0, (Lens.BACK_W - Lens.BACK_H) / 2, Lens.BACK_W, Lens.BACK_H);
                 if (small != art) small.recycle();
-                for (int pass = 0; pass < 3; pass++) px = blur(px, BACK_W, BACK_H, 4);
-                float light = lightFor(px);
-                for (int k = 0; k < px.length; k++) px[k] = dim(px[k], light);
-                BitmapDrawable d = new BitmapDrawable(c.getResources(),
-                        Bitmap.createBitmap(px, BACK_W, BACK_H, Bitmap.Config.ARGB_8888));
-                d.setFilterBitmap(true);
-                d.setGravity(Gravity.FILL);
-                return d;
+                return Lens.backdrop(px);
             } catch (RuntimeException ignored) {
             }
         }
-        return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{bottom(hs), 0xFF0B0B10, top(hs)});
+        return Lens.blobs(top(hs), bottom(hs));
     }
 
-    /** Une pochette claire est assombrie davantage : son point le plus clair ne dépasse pas BACK_MAX. */
-    static float lightFor(int[] px) {
-        float max = 1;
-        for (int p : px) {
-            max = Math.max(max, 0.3f * (p >> 16 & 255) + 0.59f * (p >> 8 & 255) + 0.11f * (p & 255));
-        }
-        return Math.min(BACK_LIGHT, BACK_MAX / max);
-    }
-
-    private static int dim(int p, float light) {
-        return 0xFF000000 | (int) ((p >> 16 & 255) * light) << 16
-                | (int) ((p >> 8 & 255) * light) << 8 | (int) ((p & 255) * light);
-    }
-
-    /** Moyenne des voisins, en largeur puis en hauteur. */
-    static int[] blur(int[] src, int w, int h, int radius) {
-        return blurRows(blurRows(src, w, h, radius, 1, w), h, w, radius, w, 1);
-    }
-
-    private static int[] blurRows(int[] src, int len, int lines, int radius, int step, int lineStep) {
-        int[] out = new int[src.length];
-        for (int l = 0; l < lines; l++) {
-            for (int i = 0; i < len; i++) {
-                int r = 0, g = 0, b = 0;
-                for (int k = -radius; k <= radius; k++) {
-                    int p = src[l * lineStep + Math.max(0, Math.min(len - 1, i + k)) * step];
-                    r += p >> 16 & 255;
-                    g += p >> 8 & 255;
-                    b += p & 255;
-                }
-                int n = 2 * radius + 1;
-                out[l * lineStep + i * step] = 0xFF000000 | r / n << 16 | g / n << 8 | b / n;
-            }
-        }
-        return out;
+    /** La petite image est étirée par la puce graphique : presque gratuit. */
+    static Drawable backdrop(Context c, int[] px) {
+        BitmapDrawable d = new BitmapDrawable(c.getResources(),
+                Bitmap.createBitmap(px, Lens.BACK_W, Lens.BACK_H, Bitmap.Config.ARGB_8888));
+        d.setFilterBitmap(true);
+        d.setGravity(Gravity.FILL);
+        return d;
     }
 
     /** Couleurs tirées de la pochette, ou null si on ne peut pas la lire. */
@@ -104,11 +60,6 @@ final class Ambient {
 
     static int bottom(float[] hs) {
         return hs[1] == 0 ? 0xFF1C1C1E : hsv(hs[0], clamp(hs[1], 0.4f, 0.7f), 0.15f);
-    }
-
-    /** Version claire, pour la barre de progression et le nom de l'app. */
-    static int light(float[] hs) {
-        return hs[1] == 0 ? 0xFFE5E5EA : hsv(hs[0], clamp(hs[1], 0.25f, 0.42f), 1f);
     }
 
     private static int hsv(float h, float s, float v) {

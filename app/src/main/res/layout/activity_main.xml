@@ -50,7 +50,7 @@
                 android:id="@+id/dockNav"
                 style="@style/DockTile"
                 android:layout_gravity="center"
-                android:background="@drawable/bg_tile_maps"
+                android:background="@drawable/bg_dock_item"
                 android:contentDescription="@string/nav_title"
                 android:src="@drawable/ic_nav" />
         </FrameLayout>
@@ -61,7 +61,7 @@
                 android:id="@+id/dockMusic"
                 style="@style/DockTile"
                 android:layout_gravity="center"
-                android:background="@drawable/bg_tile_music"
+                android:background="@drawable/bg_dock_item"
                 android:contentDescription="@string/music_title"
                 android:src="@drawable/ic_music" />
         </FrameLayout>
@@ -72,7 +72,7 @@
                 android:id="@+id/dockPhone"
                 style="@style/DockTile"
                 android:layout_gravity="center"
-                android:background="@drawable/bg_tile_phone"
+                android:background="@drawable/bg_dock_item"
                 android:contentDescription="@string/phone_title"
                 android:src="@drawable/ic_phone" />
 
@@ -95,7 +95,7 @@
                 android:id="@+id/dockApps"
                 style="@style/DockTile"
                 android:layout_gravity="center"
-                android:background="@drawable/bg_tile_apps"
+                android:background="@drawable/bg_dock_item"
                 android:contentDescription="@string/drawer_title"
                 android:src="@drawable/ic_apps" />
         </FrameLayout>
@@ -106,7 +106,7 @@
                 android:id="@+id/dockCarSystem"
                 style="@style/DockTile"
                 android:layout_gravity="center"
-                android:background="@drawable/bg_tile_car"
+                android:background="@drawable/bg_dock_item"
                 android:contentDescription="@string/stock_home_title"
                 android:src="@drawable/ic_car_system" />
         </FrameLayout>
@@ -117,7 +117,7 @@
                 android:id="@+id/dockSettings"
                 style="@style/DockTile"
                 android:layout_gravity="center"
-                android:background="@drawable/bg_tile_settings"
+                android:background="@drawable/bg_dock_item"
                 android:contentDescription="@string/settings_title"
                 android:src="@drawable/ic_settings" />
         </FrameLayout>
@@ -130,7 +130,7 @@
         android:layout_height="match_parent"
         android:layout_marginRight="8dp"
         android:layout_weight="62"
-        android:background="@drawable/bg_card"
+        android:background="@drawable/bg_map"
         android:clipToOutline="true">
 
         <org.osmdroid.views.MapView
@@ -413,7 +413,6 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_card"
             android:orientation="vertical"
             android:padding="16dp">
 
@@ -448,7 +447,7 @@
                 android:maxLines="1"
                 android:text="@string/music_title"
                 android:textAllCaps="true"
-                android:textColor="@color/accent_pink"
+                android:textColor="#99FFFFFF"
                 android:textSize="10sp" />
 
             <TextView
@@ -512,8 +511,8 @@
 
                 <ImageButton
                     android:id="@+id/btnPrev"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
+                    android:layout_width="60dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_circle_clear"
                     android:contentDescription="Précédent"
                     android:scaleType="center"
@@ -524,9 +523,8 @@
                     android:id="@+id/btnPlayPause"
                     android:layout_width="68dp"
                     android:layout_height="68dp"
-                    android:layout_marginLeft="22dp"
-                    android:layout_marginRight="22dp"
-                    android:background="@drawable/bg_circle_white"
+                    android:layout_marginLeft="26dp"
+                    android:layout_marginRight="26dp"
                     android:contentDescription="Lecture"
                     android:scaleType="center"
                     android:soundEffectsEnabled="false"
@@ -534,8 +532,8 @@
 
                 <ImageButton
                     android:id="@+id/btnNext"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
+                    android:layout_width="60dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_circle_clear"
                     android:contentDescription="Suivant"
                     android:scaleType="center"
@@ -544,90 +542,63 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Météo + date. Sans météo (réglage, pas d'Internet), il reste la date. -->
+        <!-- Une seule ligne : météo à gauche, date à droite (ou alerte). Sans météo : la date, centrée. -->
         <LinearLayout
             android:id="@+id/cardInfo"
             android:layout_width="match_parent"
-            android:layout_height="104dp"
+            android:layout_height="72dp"
             android:layout_marginTop="8dp"
-            android:background="@drawable/bg_card"
-            android:gravity="center_vertical"
-            android:orientation="vertical"
-            android:paddingLeft="16dp"
-            android:paddingRight="16dp">
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingLeft="20dp"
+            android:paddingRight="20dp">
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:id="@+id/weatherGroup"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:gravity="center"
-                android:orientation="horizontal">
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
 
-                <LinearLayout
-                    android:id="@+id/weatherGroup"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:visibility="gone">
+                <ImageView
+                    android:id="@+id/imgWeather"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_marginRight="10dp"
+                    android:contentDescription="@null" />
 
-                    <ImageView
-                        android:id="@+id/imgWeather"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:layout_marginRight="10dp"
-                        android:contentDescription="@null" />
-
-                    <TextView
-                        android:id="@+id/tvTemp"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:textColor="@color/text_primary"
-                        android:textSize="32sp" />
-                </LinearLayout>
-
-                <LinearLayout
+                <TextView
+                    android:id="@+id/tvTemp"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/tvDay"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:gravity="right"
-                        android:includeFontPadding="false"
-                        android:textAllCaps="true"
-                        android:textColor="@color/accent_red"
-                        android:textSize="11sp" />
-
-                    <TextView
-                        android:id="@+id/tvDate"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:gravity="right"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:textColor="@color/text_primary"
-                        android:textSize="19sp" />
-                </LinearLayout>
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/text_primary"
+                    android:textSize="28sp" />
             </LinearLayout>
 
             <TextView
-                android:id="@+id/tvWeatherText"
-                android:layout_width="match_parent"
+                android:id="@+id/tvDate"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
                 android:maxLines="1"
-                android:textSize="14sp"
+                android:textColor="#D9FFFFFF"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/tvWeatherText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="right"
+                android:includeFontPadding="false"
+                android:maxLines="2"
+                android:textColor="#FFD60A"
+                android:textSize="15sp"
                 android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
