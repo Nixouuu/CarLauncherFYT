@@ -17,7 +17,7 @@ final class Ambient {
 
     private static final int BACK_W = 48, BACK_H = 28;
     /** Assez sombre pour du texte blanc, même avec une pochette toute blanche. */
-    private static final float BACK_LIGHT = 0.38f;
+    private static final float BACK_LIGHT = 0.38f, BACK_MAX = 62f;
 
     /**
      * Fond de l'écran : pochette floue et assombrie. Le flou est fait sur 48 x 28 pixels puis étiré par la puce
@@ -31,7 +31,8 @@ final class Ambient {
                 small.getPixels(px, 0, BACK_W, 0, (BACK_W - BACK_H) / 2, BACK_W, BACK_H);
                 if (small != art) small.recycle();
                 for (int pass = 0; pass < 3; pass++) px = blur(px, BACK_W, BACK_H, 4);
-                for (int k = 0; k < px.length; k++) px[k] = dim(px[k]);
+                float light = lightFor(px);
+                for (int k = 0; k < px.length; k++) px[k] = dim(px[k], light);
                 BitmapDrawable d = new BitmapDrawable(c.getResources(),
                         Bitmap.createBitmap(px, BACK_W, BACK_H, Bitmap.Config.ARGB_8888));
                 d.setFilterBitmap(true);
@@ -44,9 +45,18 @@ final class Ambient {
                 new int[]{bottom(hs), 0xFF0B0B10, top(hs)});
     }
 
-    private static int dim(int p) {
-        return 0xFF000000 | (int) ((p >> 16 & 255) * BACK_LIGHT) << 16
-                | (int) ((p >> 8 & 255) * BACK_LIGHT) << 8 | (int) ((p & 255) * BACK_LIGHT);
+    /** Une pochette claire est assombrie davantage : son point le plus clair ne dépasse pas BACK_MAX. */
+    static float lightFor(int[] px) {
+        float max = 1;
+        for (int p : px) {
+            max = Math.max(max, 0.3f * (p >> 16 & 255) + 0.59f * (p >> 8 & 255) + 0.11f * (p & 255));
+        }
+        return Math.min(BACK_LIGHT, BACK_MAX / max);
+    }
+
+    private static int dim(int p, float light) {
+        return 0xFF000000 | (int) ((p >> 16 & 255) * light) << 16
+                | (int) ((p >> 8 & 255) * light) << 8 | (int) ((p & 255) * light);
     }
 
     /** Moyenne des voisins, en largeur puis en hauteur. */
@@ -79,7 +89,9 @@ final class Ambient {
             int[] px = new int[SAMPLE * SAMPLE];
             small.getPixels(px, 0, SAMPLE, 0, 0, SAMPLE, SAMPLE);
             if (small != art) small.recycle();
-            return pick(px);
+            float[] hs = pick(px);
+            // Troisième valeur : empreinte, pour distinguer deux pochettes de même teinte.
+            return new float[]{hs[0], hs[1], java.util.Arrays.hashCode(px)};
         } catch (RuntimeException e) {
             return null;   // image protégée par le matériel ou déjà libérée
         }

@@ -325,7 +325,7 @@ final class MediaHub {
             hs = NO_ART;
             art = null;
         }
-        // Les apps renvoient souvent les mêmes infos : on ne refait rien si la couleur est la même.
+        // Les apps renvoient souvent les mêmes infos : on ne refait rien si la pochette est la même.
         if (java.util.Arrays.equals(hs, shownAmbient)) return;
         shownAmbient = hs;
         activity.findViewById(R.id.homeRoot).setBackground(Ambient.backdrop(activity, art, hs));
