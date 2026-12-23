@@ -19,6 +19,7 @@ final class SettingsDialog {
         void checkUpdate();
         /** Mini-barre ou météo changée. */
         void displayChanged();
+        void chooseTheme();
     }
 
     private SettingsDialog() {}
@@ -122,6 +123,14 @@ final class SettingsDialog {
             sound.play();
             dialog.dismiss();
             actions.checkUpdate();
+        });
+        android.widget.TextView btnTheme = root.findViewById(R.id.btnTheme);
+        btnTheme.setText(activity.getString(R.string.settings_theme, activity.getString(
+                HomeTheme.isLiquid(prefs) ? R.string.theme_liquid : R.string.theme_normal)));
+        btnTheme.setOnClickListener(v -> {
+            sound.play();
+            dialog.dismiss();
+            actions.chooseTheme();
         });
         root.findViewById(R.id.btnDiagnostics).setOnClickListener(v -> {
             sound.play();

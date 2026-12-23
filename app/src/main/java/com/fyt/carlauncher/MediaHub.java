@@ -81,7 +81,6 @@ final class MediaHub {
         tvArtist = activity.findViewById(R.id.tvTrackArtist);
         imgArt = activity.findViewById(R.id.imgAlbumArt);
         btnPlay = activity.findViewById(R.id.btnPlayPause);
-        btnPlay.setColorFilter(0xFFFFFFFF);   // icônes noires au départ
         progress = activity.findViewById(R.id.progressTrack);
         btnAccess = activity.findViewById(R.id.btnEnableMediaAccess);
     }
@@ -321,6 +320,8 @@ final class MediaHub {
 
     /** Fond de l'écran tiré de la pochette. Sans pochette : gris foncé. */
     private void applyAmbient(Bitmap art) {
+        shownArt = art;
+        if (!HomeTheme.isLiquid(prefs)) return;   // style Normal : fond noir, rien à calculer
         float[] hs = art != null ? Ambient.of(art) : null;
         if (hs == null) {
             hs = NO_ART;
@@ -343,6 +344,12 @@ final class MediaHub {
 
     private static final float[] NO_ART = {0, 0};
     private float[] shownAmbient;
+    private Bitmap shownArt;
+
+    void themeChanged() {
+        shownAmbient = null;
+        applyAmbient(shownArt);
+    }
 
     private void showPlaceholderArt() {
         applyAmbient(null);

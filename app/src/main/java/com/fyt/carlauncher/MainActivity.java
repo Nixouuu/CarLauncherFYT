@@ -139,7 +139,8 @@ public class MainActivity extends Activity {
         mediaHub = new MediaHub(this, prefs,
                 new ComponentName(this, CarNotificationListenerService.class));
 
-        applyGlass();
+        HomeTheme.apply(this, prefs);
+        if (!HomeTheme.chosen(prefs)) chooseTheme();   // première ouverture après la mise à jour
         initDefaultWaze();
         setupActions();
         refreshPhoneDot();
@@ -173,16 +174,11 @@ public class MainActivity extends Activity {
         cfg.setTileFileSystemCacheTrimBytes(250L * 1024 * 1024);
     }
 
-    private void applyGlass() {
-        View root = findViewById(R.id.homeRoot);
-        for (int id : new int[]{R.id.dock, R.id.cardMusicPanel, R.id.cardInfo}) Liquid.card(findViewById(id), root);
-        Liquid.bubble(findViewById(R.id.btnPlayPause), root, 2f);
-        findViewById(R.id.mapContainer).setForeground(Glass.edge(this, 28));
-        findViewById(R.id.speedBox).setBackground(Glass.overlay(this, 18));
-        findViewById(R.id.navBottomBar).setBackground(Glass.overlay(this, 18));
-        findViewById(R.id.btnRecenter).setBackground(Glass.button(this, 25));
-        findViewById(R.id.btnSearchPlace).setBackground(Glass.button(this, 25));
-        navBanner.setBackground(Glass.tinted(this, 0xE62A9A5C, 0xF0145A33, 18));
+    private void chooseTheme() {
+        HomeTheme.choose(this, prefs, sound, () -> {
+            HomeTheme.apply(this, prefs);
+            mediaHub.themeChanged();
+        });
     }
 
     // ---------------------------------------------------------------- actions
@@ -291,6 +287,7 @@ public class MainActivity extends Activity {
                 CarWatch.get(MainActivity.this).updateBar();
                 weather.update(liveMap.lastLocation());
             }
+            @Override public void chooseTheme() { MainActivity.this.chooseTheme(); }
             @Override public void testVoice() { navigator.testVoice(); }
         });
     }

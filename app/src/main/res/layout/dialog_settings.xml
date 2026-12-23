@@ -90,6 +90,11 @@
             android:text="@string/settings_check_update" />
 
         <TextView
+            android:id="@+id/btnTheme"
+            style="@style/SettingsRow"
+            android:text="@string/settings_theme" />
+
+        <TextView
             android:id="@+id/btnMusicApp"
             style="@style/SettingsRow"
             android:text="@string/settings_music_app" />

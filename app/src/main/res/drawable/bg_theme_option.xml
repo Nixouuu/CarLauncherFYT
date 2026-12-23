@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Style proposé : contour bleu sur celui qui est utilisé. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#40FFFFFF">
+    <item>
+        <selector>
+            <item android:state_selected="true">
+                <shape><solid android:color="#1C1C1E" /><stroke android:width="3dp" android:color="#0A84FF" /><corners android:radius="22dp" /></shape>
+            </item>
+            <item>
+                <shape><solid android:color="#1C1C1E" /><stroke android:width="1dp" android:color="#33FFFFFF" /><corners android:radius="22dp" /></shape>
+            </item>
+        </selector>
+    </item>
+</ripple>
