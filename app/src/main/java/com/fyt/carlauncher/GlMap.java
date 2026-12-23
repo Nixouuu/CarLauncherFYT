@@ -131,10 +131,10 @@ final class GlMap {
         // Sans Internet, la carte n'a rien à dessiner non plus avec osmdroid : ce n'est pas un échec de la puce.
         if (map != null && map.getStyle() != null) {
             state = "active, en attente d’images";
-            prefs.edit().putInt(KEY_FAILS, 0).apply();
+            GlMap.this.prefs.edit().putInt(KEY_FAILS, 0).apply();
         } else {
             state = "aucune image";
-            listener.onFailed();
+            GlMap.this.listener.onFailed();
         }
     };
 
