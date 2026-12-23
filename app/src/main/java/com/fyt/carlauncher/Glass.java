@@ -42,7 +42,7 @@ final class Glass extends Drawable {
 
     /** Par-dessus la carte ou une autre app : plus foncé, car rien n'est flou derrière. */
     static Glass overlay(Context c, float radiusDp) {
-        return new Glass(c, 0xC22A2D34, 0xD6141619, radiusDp, false);
+        return new Glass(c, 0xF22A2D34, 0xF7141619, radiusDp, false);
     }
 
     /** Bord seul, pour la carte routière et les icônes. */

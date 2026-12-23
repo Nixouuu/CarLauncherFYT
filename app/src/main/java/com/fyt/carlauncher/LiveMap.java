@@ -596,7 +596,9 @@ final class LiveMap implements LocationListener {
             if (snap != null) {
                 toLat = snap[0];
                 toLon = snap[1];
-                if (moving) toBearing = (float) snap[2];
+                // À l'arrêt, seulement si la route part vers le bas de l'écran (départ d'un trajet) : la
+                // carte se tourne dans le sens du trajet. Un écart plus petit serait du bruit près d'un coin.
+                if (moving || Navigator.angleDiff(shownBearing, (float) snap[2]) > 100) toBearing = (float) snap[2];
                 statSnapped++;
             }
         }

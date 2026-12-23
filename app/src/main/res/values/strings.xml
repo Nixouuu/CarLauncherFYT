@@ -9,7 +9,7 @@
     <string name="settings_title">Réglages</string>
     <string name="open_waze">Waze</string>
     <string name="media_idle_title">Rien en lecture</string>
-    <string name="media_idle_artist">Touchez lecture</string>
+    <string name="media_idle_artist">Appuyez sur lecture</string>
     <string name="enable_media_access">Afficher titres et pochettes</string>
     <string name="drawer_title">Applications</string>
     <string name="back_home">Accueil</string>
@@ -22,19 +22,19 @@
     <string name="speed_none">--</string>
     <string name="update_available">MÀJ</string>
     <string name="update_downloading">Téléchargement de la mise à jour…</string>
-    <string name="update_checking">Recherche d\'une mise à jour…</string>
+    <string name="update_checking">Recherche d’une mise à jour…</string>
     <string name="update_found">Nouvelle version %1$s</string>
     <string name="update_install">Installer</string>
     <string name="update_later">Plus tard</string>
     <string name="update_none">CarLauncher est à jour.</string>
-    <string name="update_check_failed">Vérification impossible : pas d\'Internet ?</string>
+    <string name="update_check_failed">Vérification impossible : pas d’Internet ?</string>
     <string name="settings_check_update">Vérifier les mises à jour (version %1$s)</string>
     <string name="update_failed">Échec du téléchargement de la mise à jour.</string>
-    <string name="update_allow_install">Autorisez l\'installation d\'applications pour CarLauncher, puis réessayez.</string>
+    <string name="update_allow_install">Autorisez l’installation d’applications pour CarLauncher, puis réessayez.</string>
     <string name="map_attribution">© les contributeurs d’OpenStreetMap</string>
     <string name="recenter">Recentrer</string>
     <string name="music_open_app">%1$s ne répond pas. Ouvrez-la avec le bouton Musique à gauche.</string>
-    <string name="music_no_app">Appui long sur le bouton Musique à gauche pour choisir l\'application.</string>
+    <string name="music_no_app">Appui long sur le bouton Musique à gauche pour choisir l’application.</string>
 
     <!-- Réglages du launcher -->
     <string name="settings_sound_section">Son des touches</string>
@@ -44,7 +44,7 @@
     <string name="settings_sound_adaptive_hint">Même niveau que la musique soit forte ou basse ; aucun son quand le volume est à 0</string>
     <string name="settings_sound_test">Tester</string>
     <string name="settings_music_app">Application musique</string>
-    <string name="settings_home_app">Changer d\'application d\'accueil</string>
+    <string name="settings_home_app">Changer d’application d’accueil</string>
     <string name="settings_android">Paramètres Android</string>
     <string name="settings_close">Fermer</string>
 
@@ -56,9 +56,9 @@
     <string name="phone_enter_number">Numéro</string>
     <string name="phone_search_contacts">Rechercher un contact</string>
     <string name="phone_sync">Synchroniser les contacts</string>
-    <string name="phone_syncing">Synchronisation des contacts de l\'iPhone…</string>
-    <string name="phone_no_contacts">Aucun contact pour l\'instant.\nTouchez ⟳ pour récupérer le répertoire du téléphone (l\'iPhone peut demander d\'autoriser l\'accès).</string>
-    <string name="phone_bt_unavailable">Bluetooth de l\'autoradio non disponible. Voir Réglages → Diagnostic Bluetooth.</string>
+    <string name="phone_syncing">Synchronisation des contacts de l’iPhone…</string>
+    <string name="phone_no_contacts">Aucun contact pour l’instant.\nTouchez ⟳ pour récupérer le répertoire du téléphone (l’iPhone peut demander d’autoriser l’accès).</string>
+    <string name="phone_bt_unavailable">Bluetooth de l’autoradio non disponible. Voir Réglages → Diagnostic Bluetooth.</string>
     <string name="phone_not_connected">Aucun téléphone connecté en Bluetooth</string>
     <string name="phone_status_connected">Connecté à %1$s</string>
     <string name="phone_status_service">Bluetooth : %1$s</string>
@@ -72,7 +72,7 @@
     <string name="call_keypad">Clavier</string>
     <string name="call_audio_phone">Sur le téléphone</string>
     <string name="call_audio_car">Sur la voiture</string>
-    <string name="settings_diagnostics">Diagnostic de l\'autoradio</string>
+    <string name="settings_diagnostics">Diagnostic de l’autoradio</string>
 
     <!-- Navigation -->
     <string name="nav_where_to">Où aller ?</string>
@@ -81,17 +81,17 @@
     <string name="nav_results">Résultats</string>
     <string name="nav_searching">Recherche…</string>
     <string name="nav_no_result">Aucun résultat</string>
-    <string name="nav_search_error">Recherche impossible (pas d\'Internet ?)</string>
+    <string name="nav_search_error">Recherche impossible (pas d’Internet ?)</string>
     <string name="nav_type_address">Tapez une adresse ou un nom de lieu</string>
     <string name="nav_no_key">Recherche indisponible : clé Stadia manquante dans le build.</string>
     <string name="nav_waiting_gps">En attente du GPS…</string>
-    <string name="nav_computing">Calcul de l\'itinéraire…</string>
+    <string name="nav_computing">Calcul de l’itinéraire…</string>
     <string name="nav_route_error">Itinéraire impossible à calculer</string>
-    <string name="nav_start_spoken">C\'est parti pour %1$s.</string>
+    <string name="nav_start_spoken">C’est parti pour %1$s.</string>
     <string name="nav_rerouted">Nouvel itinéraire.</string>
     <string name="nav_arrived">Vous êtes arrivé.</string>
     <string name="nav_in_distance">Dans %1$s, %2$s</string>
-    <string name="nav_eta">Arrivée %1$s · %2$s · %3$s</string>
+    <string name="nav_eta">Arrivée %1$s\n%2$s · %3$s</string>
     <string name="nav_stop">Arrêter</string>
     <string name="nav_voice_test">Test de la voix. Dans 300 mètres, tournez à droite.</string>
     <string name="nav_voice_no_engine">Aucun moteur de voix sur l’autoradio. Installez « Services de reconnaissance et de synthèse vocales de Google » depuis le Play Store.</string>
@@ -99,13 +99,13 @@
     <string name="nav_voice_ok">Voix française prête (%1$s).</string>
     <string name="nav_voice_not_french">Voix française absente, voix %1$s utilisée. Téléchargez le français dans Paramètres Android › Synthèse vocale.</string>
     <string name="settings_calls_on_phone">Appels sur le téléphone</string>
-    <string name="settings_calls_on_phone_hint">Micro et son du téléphone au lieu de ceux de l\'auto, à chaque appel. Pour le haut-parleur, sur l\'iPhone : Réglages › Accessibilité › Toucher › Audio des appels › Haut-parleur</string>
+    <string name="settings_calls_on_phone_hint">Micro et son du téléphone au lieu de ceux de l’auto, à chaque appel. Pour le haut-parleur, sur l’iPhone : Réglages › Accessibilité › Toucher › Audio des appels › Haut-parleur</string>
     <string name="settings_music_resume">Reprendre la musique au démarrage</string>
-    <string name="settings_music_resume_hint">Seulement si elle jouait quand l\'auto a été éteinte</string>
+    <string name="settings_music_resume_hint">Seulement si elle jouait quand l’auto a été éteinte</string>
     <string name="settings_mini_bar">Mini-barre par-dessus les autres apps</string>
-    <string name="settings_mini_bar_hint">Accueil, pause et suivant par-dessus Waze. Glissez-la pour la déplacer ; appui long pour la cacher jusqu\'au retour à l\'accueil</string>
-    <string name="mini_bar_allow">Autorisez CarLauncher à s\'afficher par-dessus les autres applications.</string>
-    <string name="mini_bar_no_screen">Cette radio n\'a pas l\'écran d\'autorisation nécessaire.</string>
+    <string name="settings_mini_bar_hint">Accueil, pause et suivant par-dessus Waze. Glissez-la pour la déplacer ; appui long pour la cacher jusqu’au retour à l’accueil</string>
+    <string name="mini_bar_allow">Autorisez CarLauncher à s’afficher par-dessus les autres applications.</string>
+    <string name="mini_bar_no_screen">Cette radio n’a pas l’écran d’autorisation nécessaire.</string>
     <string name="settings_weather">Météo</string>
     <string name="settings_weather_hint">Température, alerte neige et verglas. Ce sont des prévisions : fiez-vous à la route. Données Open-Meteo.com ; la position envoyée est arrondie à environ 10 km</string>
     <string name="settings_nav_voice">Voix de navigation</string>
@@ -123,6 +123,10 @@
     <string name="theme_classic">Comme avant</string>
     <string name="phone_connected">Connecté</string>
     <string name="phone_not_connected_short">Aucun téléphone connecté</string>
-    <string name="phone_keypad_contacts">Clavier et contacts</string>
-    <string name="settings_theme">Style de l\'accueil : %1$s</string>
+    <string name="phone_keypad_contacts">Contacts</string>
+    <string name="settings_theme">Style de l’accueil : %1$s</string>
+    <string name="settings_group_home">Accueil</string>
+    <string name="settings_group_music">Musique</string>
+    <string name="settings_group_phone">Téléphone et navigation</string>
+    <string name="settings_group_system">Système</string>
 </resources>
