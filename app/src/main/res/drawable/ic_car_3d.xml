@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Voiture sur la carte vectorielle : flèche à deux faces, avec halo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="56dp"
+    android:height="56dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <path android:fillColor="#333B9BFF" android:pathData="M28,2a26,26 0,1 1,0 52a26,26 0,1 1,0 -52z" />
+    <path android:fillColor="#66000000" android:pathData="M28,12L43,46L28,39L13,46z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M28,9L28,37L13,44z" />
+    <path android:fillColor="#C9D8EE" android:pathData="M28,9L43,44L28,37z" />
+</vector>

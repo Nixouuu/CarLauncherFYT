@@ -301,7 +301,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="50dp"
                 android:layout_marginLeft="12dp"
-                android:layout_marginRight="14dp"
+                android:layout_marginRight="20dp"
                 android:background="@drawable/bg_chip"
                 android:gravity="center"
                 android:paddingLeft="14dp"
@@ -402,14 +402,26 @@
                 android:listSelector="@android:color/transparent"
                 android:scrollbars="none"
                 android:soundEffectsEnabled="false" />
+
+            <LinearLayout
+                android:id="@+id/searchKeyboard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical"
+                android:visibility="gone" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/tvMapAttribution"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginBottom="3dp"
+            android:layout_gravity="bottom|left"
+            android:layout_marginLeft="104dp"
+            android:layout_marginBottom="4dp"
+            android:background="#8C1C1C1E"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
             android:shadowColor="#CC000000"
             android:shadowRadius="3"
             android:text="@string/map_attribution"

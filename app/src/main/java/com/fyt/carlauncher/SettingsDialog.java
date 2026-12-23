@@ -20,6 +20,8 @@ final class SettingsDialog {
         /** Mini-barre ou météo changée. */
         void displayChanged();
         void chooseTheme();
+        /** Carte vectorielle allumée ou éteinte. */
+        void mapChanged();
     }
 
     private SettingsDialog() {}
@@ -106,6 +108,15 @@ final class SettingsDialog {
             prefs.edit().putBoolean(Weather.KEY_ENABLED, checked).apply();
             sound.play();
             actions.displayChanged();
+        });
+        final Switch swGlMap = root.findViewById(R.id.swGlMap);
+        swGlMap.setChecked(GlMap.isAllowed(prefs));
+        swGlMap.setOnCheckedChangeListener((b, checked) -> {
+            prefs.edit().putBoolean(GlMap.KEY_ENABLED, checked).apply();
+            GlMap.retry(prefs);
+            sound.play();
+            dialog.dismiss();
+            actions.mapChanged();
         });
         final Switch swNavVoice = root.findViewById(R.id.swNavVoice);
         swNavVoice.setChecked(prefs.getBoolean(Navigator.KEY_VOICE, false));

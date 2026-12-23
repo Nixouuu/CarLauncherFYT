@@ -73,6 +73,21 @@ final class Demo {
         if (s.equals("settings")) h.postDelayed(a::demoSettings, 2500);
         if (s.equals("search")) h.postDelayed(() -> a.findViewById(R.id.btnSearchPlace).performClick(), 2500);
         if (s.equals("nav")) h.postDelayed(a::demoNav, 5000);
+        if (s.equals("type")) {
+            h.postDelayed(() -> a.findViewById(R.id.btnSearchPlace).performClick(), 2500);
+            h.postDelayed(() -> keys((android.view.ViewGroup) a.findViewById(R.id.searchKeyboard), "MCGILL"), 3500);
+        }
+        if (s.equals("phone")) h.postDelayed(() -> a.startActivity(new android.content.Intent(a, PhoneActivity.class)), 2500);
+    }
+
+    static void keys(android.view.ViewGroup box, String word) {
+        for (char c : word.toCharArray())
+            for (int r = 0; r < box.getChildCount(); r++) {
+                android.view.ViewGroup row = (android.view.ViewGroup) box.getChildAt(r);
+                for (int k = 0; k < row.getChildCount(); k++)
+                    if (row.getChildAt(k) instanceof TextView && String.valueOf(c).contentEquals(((TextView) row.getChildAt(k)).getText()))
+                        row.getChildAt(k).performClick();
+            }
     }
 
     static void text(Activity a, int id, String t) {

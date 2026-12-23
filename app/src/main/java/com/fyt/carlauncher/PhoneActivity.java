@@ -27,6 +27,7 @@ public class PhoneActivity extends Activity implements FytBt.Listener {
     private ClickSound sound;
     private TextView tvNumber, tvStatus, tvEmpty;
     private EditText etSearch;
+    private Keyboard keyboard;
     private final StringBuilder number = new StringBuilder();
     private final ContactAdapter adapter = new ContactAdapter();
     private boolean syncRequested;
@@ -71,6 +72,14 @@ public class PhoneActivity extends Activity implements FytBt.Listener {
         });
         tap(R.id.btnSyncContacts, this::syncContacts);
 
+        // Sans rangée de chiffres : le pavé numérique est juste à côté. La liste se filtre pendant la saisie.
+        keyboard = new Keyboard(this, (LinearLayout) findViewById(R.id.contactKeyboard), etSearch, false, sound, () -> {});
+        list.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
+            @Override public void onScroll(android.widget.AbsListView v, int first, int visible, int total) {}
+            @Override public void onScrollStateChanged(android.widget.AbsListView v, int state) {
+                if (state == SCROLL_STATE_TOUCH_SCROLL) keyboard.hide();
+            }
+        });
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -92,7 +101,8 @@ public class PhoneActivity extends Activity implements FytBt.Listener {
 
     @Override
     public void onBackPressed() {
-        goHome();
+        if (keyboard.isShown()) keyboard.hide();
+        else goHome();
     }
 
     @Override
