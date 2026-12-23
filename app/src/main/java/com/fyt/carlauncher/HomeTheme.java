@@ -51,6 +51,11 @@ final class HomeTheme {
                 bar = a.findViewById(R.id.navBottomBar), banner = a.findViewById(R.id.navBanner),
                 recenter = a.findViewById(R.id.btnRecenter), search = a.findViewById(R.id.btnSearchPlace);
         View art = a.findViewById(R.id.imgAlbumArt);
+        // Le fond prend le focus de départ : sinon Android surligne un bouton à l'ouverture.
+        root.setFocusable(true);
+        root.setFocusableInTouchMode(true);
+        if (android.os.Build.VERSION.SDK_INT >= 26) root.setDefaultFocusHighlightEnabled(false);
+        root.requestFocus();
         // Coins arrondis : l'attribut XML clipToOutline est ignoré avant Android 12, il faut le faire ici.
         map.setClipToOutline(true);
         art.setClipToOutline(true);
@@ -85,7 +90,6 @@ final class HomeTheme {
             View tile = a.findViewById(TILES[i]);
             tile.setBackgroundResource(liquid ? R.drawable.bg_dock_item : TILE_COLORS[i]);
             tile.setPadding(pad, pad, pad, pad);
-            tile.setFocusable(false);   // ImageButton le force à true : la 1re icône restait surlignée
         }
         // Point « téléphone connecté » : sur le coin de l'icône en Liquide, sur le coin du carré sinon.
         int shift = Keypad.dp(a, liquid ? 16 : 23);
