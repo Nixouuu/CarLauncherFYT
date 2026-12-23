@@ -181,13 +181,9 @@ public class MainActivity extends Activity {
         cfg.setTileFileSystemCacheTrimBytes(250L * 1024 * 1024);
     }
 
-<<<<<<< HEAD
     void demoSettings() { openLauncherSettings(); }
-
     void demoStop() { navigator.stop(); }
-
     void demoNav() { navigator.navigateTo("Vieux-Port de Montréal", 45.5075, -73.5520); }
-=======
     private int stoppedSeconds;
     private boolean themeOffered;
 
@@ -210,7 +206,6 @@ public class MainActivity extends Activity {
             ui.postDelayed(this, 1000);
         }
     };
->>>>>>> style-comme-avant
 
     private void chooseTheme() {
         HomeTheme.choose(this, prefs, sound, () -> {
