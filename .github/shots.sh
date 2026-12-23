@@ -31,6 +31,7 @@ if [ $T != autres ]; then
   shot $T-musique $T music 9
   shot $T-navigation $T nav 16
   for i in $(seq 12); do adb emu geo fix -73.5673 45.5017 >/dev/null; sleep 1; done; cap $T-navigation-suite
+  adb logcat -d -s ZOOMTRACE > shots/$T-zoom-nav.log
   shot $T-titre-long $T long 8
   shot $T-pochette-claire $T light 8
   shot $T-rien-ne-joue $T idle 7
@@ -42,6 +43,7 @@ if [ $T != autres ]; then
   adb logcat -c
   for i in $(seq 20); do roule $(awk "BEGIN{print -73.5643+$i*0.00018}") $(awk "BEGIN{print 45.5047+$i*0.00012}") 29 50; sleep 1; done
   cap $T-roule-vitesse
+  adb logcat -d -s ZOOMTRACE > shots/$T-zoom-roule.log
   adb shell dumpsys meminfo $P | grep -E "TOTAL|Native Heap|Graphics|GL mtrack" > shots/$T-memoire.log
   adb logcat -d | grep -iE "maplibre|mbgl|AndroidRuntime" | sed 's/api_key=[^ &"]*/api_key=X/g' | tail -40 > shots/$T-carte.log
 else

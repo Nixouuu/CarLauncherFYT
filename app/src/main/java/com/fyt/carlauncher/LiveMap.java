@@ -358,8 +358,15 @@ final class LiveMap implements LocationListener {
     }
 
     /** Rapproche doucement le zoom affiché du zoom voulu (appelé à chaque image pendant le suivi). */
+    private long traceAt;
     private void stepZoom(long dtMs) {
         long now = SystemClock.uptimeMillis();
+        if (now - traceAt > 900) {
+            traceAt = now;
+            android.util.Log.i("ZOOMTRACE", "suivi=" + following + " nav=" + navMode + " en cours=" + zooming + " dt=" + dtMs
+                    + " voulu=" + desiredZoom() + " affiche=" + map.getZoomLevelDouble() + " interne=" + zoomShown + " vitesse=" + zoomSpeed
+                    + " accel=" + zoomAccel + " virage=" + nextManeuverM + " kmh=" + shownSpeed + " toucher=" + (now - lastTouchAt) + " manuel=" + (manualZoomUntil - now));
+        }
         if (!following || now < manualZoomUntil || now - lastTouchAt < 1500) {
             zooming = false;
             return;
