@@ -12,6 +12,11 @@ if [ $r != 0 ]; then echo "INSTALLATION RATEE ($r)"; adb logcat -d | tail -60; e
 for x in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_CONTACTS CALL_PHONE; do adb shell pm grant $P android.permission.$x || true; done
 adb shell cmd notification allow_listener $P/$P.CarNotificationListenerService || true
 cap() { adb exec-out screencap -p > "shots/$1.png"; }
+# Position avec vitesse et cap (phrase NMEA) : « geo fix » n'annonce pas de vitesse.
+roule() { # lon lat noeuds cap
+  local n; n=$(awk -v lon="$1" -v lat="$2" -v k="$3" -v c="$4" -v h="$(date -u +%H%M%S)" -v d="$(date -u +%d%m%y)" 'BEGIN{lon=-lon; a=int(lat); o=int(lon); printf "%s.00,A,%02d%07.4f,N,%03d%07.4f,W,%.1f,%.1f,%s", h, a,(lat-a)*60, o,(lon-o)*60, k, c, d}')
+  adb emu geo nmea "\$GPRMC,$n,,,A*00" >/dev/null
+}
 shot() { # nom thème état attente
   echo "$(date +%T) $1"
   adb shell am force-stop $P
@@ -25,6 +30,7 @@ shot chauffe-$T normal music 15
 if [ $T != autres ]; then
   shot $T-musique $T music 9
   shot $T-navigation $T nav 16
+  for i in $(seq 12); do adb emu geo fix -73.5673 45.5017 >/dev/null; sleep 1; done; cap $T-navigation-suite
   shot $T-titre-long $T long 8
   shot $T-pochette-claire $T light 8
   shot $T-rien-ne-joue $T idle 7
@@ -33,6 +39,9 @@ if [ $T != autres ]; then
   adb shell am start -W -n $P/.MainActivity --es theme $T --es state music >/dev/null
   for i in $(seq 25); do adb emu geo fix $(awk "BEGIN{print -73.5673+$i*0.00012}") $(awk "BEGIN{print 45.5017+$i*0.00012}") 30 8 30 >/dev/null; sleep 1; done
   cap $T-roule
+  adb logcat -c
+  for i in $(seq 20); do roule $(awk "BEGIN{print -73.5643+$i*0.00018}") $(awk "BEGIN{print 45.5047+$i*0.00012}") 29 50; sleep 1; done
+  cap $T-roule-vitesse
   adb shell dumpsys meminfo $P | grep -E "TOTAL|Native Heap|Graphics|GL mtrack" > shots/$T-memoire.log
   adb logcat -d | grep -iE "maplibre|mbgl|AndroidRuntime" | sed 's/api_key=[^ &"]*/api_key=X/g' | tail -40 > shots/$T-carte.log
 else
@@ -42,7 +51,7 @@ else
   shot recherche normal search 8
   shot recherche-tapee normal type 11
   shot telephone normal phone 6
-  adb shell input tap 750 160; sleep 2; cap telephone-clavier
+  adb shell input tap 700 131; sleep 2; cap telephone-clavier
   adb shell pm clear $P >/dev/null; for x in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_CONTACTS CALL_PHONE; do adb shell pm grant $P android.permission.$x || true; done
   adb shell am start -W -n $P/.MainActivity --es state music >/dev/null
   for i in $(seq 25); do adb emu geo fix $(awk "BEGIN{print -73.5673+$i*0.00012}") 45.5017 30 8 30 >/dev/null; sleep 1; done
