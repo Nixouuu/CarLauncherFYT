@@ -20,8 +20,6 @@ final class SettingsDialog {
         /** Mini-barre ou météo changée. */
         void displayChanged();
         void chooseTheme();
-        /** Carte vectorielle allumée ou éteinte. */
-        void mapChanged();
     }
 
     private SettingsDialog() {}
@@ -109,15 +107,6 @@ final class SettingsDialog {
             sound.play();
             actions.displayChanged();
         });
-        final Switch swGlMap = root.findViewById(R.id.swGlMap);
-        swGlMap.setChecked(GlMap.isAllowed(prefs));
-        swGlMap.setOnCheckedChangeListener((b, checked) -> {
-            prefs.edit().putBoolean(GlMap.KEY_ENABLED, checked).apply();
-            GlMap.retry(prefs);
-            sound.play();
-            dialog.dismiss();
-            actions.mapChanged();
-        });
         final Switch swNavVoice = root.findViewById(R.id.swNavVoice);
         swNavVoice.setChecked(prefs.getBoolean(Navigator.KEY_VOICE, false));
         swNavVoice.setOnCheckedChangeListener((b, checked) -> {
@@ -136,7 +125,6 @@ final class SettingsDialog {
             actions.checkUpdate();
         });
         android.widget.TextView btnTheme = root.findViewById(R.id.btnTheme);
-        btnTheme.setText(activity.getString(R.string.settings_theme, activity.getString(HomeTheme.label(prefs))));
         btnTheme.setOnClickListener(v -> {
             sound.play();
             dialog.dismiss();

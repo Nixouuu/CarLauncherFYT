@@ -77,8 +77,11 @@ final class LiveMap implements LocationListener {
     private static final double AHEAD_S = 25;
     /** Le prochain virage est montré à partir de ce nombre de secondes avant d'y être. */
     private static final double MANEUVER_AHEAD_S = 40;
-    /** Vitesse maximale du changement de zoom (niveaux par seconde). */
-    private static final double ZOOM_PER_S = 0.6;
+    /**
+     * Zoom lent, vite, lent : il accélère jusqu'à mi-chemin puis freine autant (courbe quadratique).
+     * ZOOM_S : durée d'un grand changement ; ZOOM_ACCEL : accélération minimale (niveaux/s²).
+     */
+    private static final double ZOOM_S = 3, ZOOM_ACCEL = 0.45;
     /** Après un zoom au doigt, le zoom automatique attend ce délai. */
     private static final long MANUAL_ZOOM_MS = 20_000;
     /** Carte déplacée au doigt : retour automatique sur la voiture après ce délai, si elle roule. */
@@ -110,6 +113,7 @@ final class LiveMap implements LocationListener {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private Marker marker;
+    private Vehicle vehicle;
     private GlMap gl;
     // Glissement en cours entre deux positions GPS
     private boolean animating;
@@ -120,7 +124,7 @@ final class LiveMap implements LocationListener {
     // Zoom automatique
     private final View navBanner;
     private boolean navMode, zooming;
-    private double zoomShown;
+    private double zoomShown, zoomSpeed, zoomAccel;
     private double zoomSpeedMs;
     private double nextManeuverM = -1;
     private long manualZoomUntil, lastTouchAt, lastUpAt;
@@ -186,15 +190,16 @@ final class LiveMap implements LocationListener {
         map.getController().setCenter(new GeoPoint(DEFAULT_LAT, DEFAULT_LON));
 
         marker = new Marker(map);
-        marker.setIcon(activity.getDrawable(R.drawable.ic_car_arrow));
+        vehicle = new Vehicle(activity, prefs);
+        marker.setIcon(vehicle.drawable);
         marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
-        marker.setFlat(true);
+        marker.setFlat(false);
         marker.setInfoWindow(null);
         marker.setOnMarkerClickListener((m, v) -> true);
         map.getOverlays().add(marker);
         if (GlMap.isAllowed(prefs)) {
             try {
-                gl = new GlMap(activity, map, prefs, this::closeGl);
+                gl = new GlMap(activity, map, prefs, vehicle, this::closeGl);
                 useOsmdroidDrawing(false);
             } catch (RuntimeException | LinkageError e) {   // bibliothèque graphique absente ou refusée
                 glError = e.getClass().getSimpleName();
@@ -360,15 +365,34 @@ final class LiveMap implements LocationListener {
         double current = map.getZoomLevelDouble();
         if (!zooming) {
             if (Math.abs(target - current) < 0.2) return;   // petite variation de vitesse : la carte ne bouge pas
-            zooming = true;
-            zoomShown = current;
+            startZoom(current, target);
         }
-        double max = ZOOM_PER_S * Math.min(dtMs, 100) / 1000.0;
-        zoomShown += Math.max(-max, Math.min(max, target - zoomShown));
-        boolean reached = Math.abs(target - zoomShown) < 0.01;
-        // Par petits pas : chaque changement de zoom refait la mise en page de la carte.
-        if (reached || Math.abs(zoomShown - current) >= 0.03) map.getController().setZoom(zoomShown);
+        double dt = Math.min(dtMs, 100) / 1000.0;
+        double left = target - zoomShown;
+        // Vitesse la plus haute qui permet encore de s'arrêter pile sur la cible, même si elle a changé en route.
+        double wanted = Math.signum(left) * Math.sqrt(2 * zoomAccel * Math.abs(left));
+        double change = 1.5 * zoomAccel * dt;
+        if (Math.abs(wanted) > Math.abs(zoomSpeed) && wanted * zoomSpeed >= 0) change = zoomAccel * dt;
+        zoomSpeed += Math.max(-change, Math.min(change, wanted - zoomSpeed));
+        double step = zoomSpeed * dt;
+        boolean reached = Math.abs(left) < 0.004 || (step * left > 0 && Math.abs(step) >= Math.abs(left));
+        zoomShown = reached ? target : zoomShown + step;
+        // osmdroid : par petits pas, car chaque changement refait la mise en page de ses images.
+        if (reached || gl != null || Math.abs(zoomShown - current) >= 0.03) map.getController().setZoom(zoomShown);
         if (reached) zooming = false;
+    }
+
+    /** Durée à demander à Android pour obtenir la vraie durée voulue : cet autoradio joue ses animations 2 fois trop vite. */
+    static long realDuration(Activity a, long ms) {
+        float scale = Settings.Global.getFloat(a.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+        return scale > 0 ? Math.round(ms / scale) : ms;
+    }
+
+    private void startZoom(double from, double to) {
+        zooming = true;
+        zoomShown = from;
+        zoomSpeed = 0;
+        zoomAccel = Math.max(ZOOM_ACCEL, 4 * Math.abs(to - from) / (ZOOM_S * ZOOM_S));
     }
 
     /** Carte déplacée au doigt puis laissée là : sans ça, elle ne suivait plus la voiture. */
@@ -413,7 +437,7 @@ final class LiveMap implements LocationListener {
         stopGlide();
         setFollowing(false);
         map.setMapOrientation(0f, false);
-        if (hasPosition) marker.setRotation(-shownBearing);
+        if (hasPosition) turnMarker(shownBearing);
     }
 
     /** Revient à la voiture d'un coup : pas d'animation qui se battrait avec le suivi en direct. */
@@ -422,9 +446,15 @@ final class LiveMap implements LocationListener {
         setFollowing(true);
         manualZoomUntil = 0;
         zooming = false;
+        lastTouchAt = 0;
         double zoom = desiredZoom();
-        if (!Double.isNaN(zoom)) map.getController().setZoom(zoom);
         if (hasPosition) applyFrame(shownLat, shownLon, shownBearing);
+        if (Double.isNaN(zoom)) return;
+        startZoom(map.getZoomLevelDouble(), zoom);
+        if (hasPosition && visible && !animating) {   // à l'arrêt, rien d'autre ne fait avancer le zoom
+            animateTo(shownLat, shownLon, shownBearing, 0);
+            animDurationMs = (long) (ZOOM_S * 1300);
+        }
     }
 
     private void setFollowing(boolean follow) {
@@ -813,13 +843,13 @@ final class LiveMap implements LocationListener {
             map.setMapOrientation(-bearing, false);
             map.getController().setCenter(p);
         }
-        // Marqueur « plat » (setFlat(true)) : osmdroid le dessine dans le repère de la carte (déjà tournée),
-        // en tournant de -rotation. Pour pointer vers le cap (degrés depuis le nord, sens horaire), la rotation
-        // est donc simplement -cap, quelle que soit l'orientation de la carte. L'ancien calcul
-        // -(cap + orientation) donnait 0 en mode « cap en haut » : la flèche pointait vers le nord de la carte,
-        // pas dans le sens de marche.
-        marker.setRotation(-bearing);
+        turnMarker(bearing);
         if (!following) map.invalidate();
+    }
+
+    /** Marqueur non « plat » : osmdroid le dessine droit à l'écran, puis le tourne de -rotation. */
+    private void turnMarker(float bearing) {
+        if (gl == null) marker.setRotation(-vehicle.turn(bearing + map.getMapOrientation()));
     }
 
     private void showSpeed(float kmh) {

@@ -3,7 +3,6 @@ package com.fyt.carlauncher;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.TextView;
 
 /**
@@ -12,7 +11,7 @@ import android.widget.TextView;
  */
 final class HomeTheme {
 
-    private static final String KEY = "home_theme", NORMAL = "normal", LIQUID = "liquid", CLASSIC = "classic";
+    static final String KEY = "home_theme", NORMAL = "normal", LIQUID = "liquid", CLASSIC = "classic";
 
     private static final int[] TILES = {R.id.dockNav, R.id.dockMusic, R.id.dockPhone, R.id.dockApps,
             R.id.dockCarSystem, R.id.dockSettings};
@@ -21,10 +20,8 @@ final class HomeTheme {
 
     private HomeTheme() {}
 
-    /** Faux tant que l'utilisateur n'a jamais choisi : l'écran de choix est alors obligatoire. */
-    static boolean chosen(SharedPreferences prefs) {
-        String v = prefs.getString(KEY, null);
-        return NORMAL.equals(v) || LIQUID.equals(v) || CLASSIC.equals(v);
+    static String current(SharedPreferences prefs) {
+        return prefs.getString(KEY, NORMAL);
     }
 
     static boolean isLiquid(SharedPreferences prefs) {
@@ -103,29 +100,4 @@ final class HomeTheme {
     }
 
     /** Écran de choix par-dessus l'accueil. Il ne se ferme qu'en touchant un des deux styles. */
-    static void closeChooser(Activity a) {
-        View panel = a.findViewById(R.id.themeChooser);
-        if (panel != null) ((ViewGroup) panel.getParent()).removeView(panel);
-    }
-
-    static void choose(Activity a, SharedPreferences prefs, ClickSound sound, Runnable changed) {
-        ViewGroup content = a.findViewById(android.R.id.content);
-        if (content.findViewById(R.id.themeChooser) != null) return;
-        View panel = a.getLayoutInflater().inflate(R.layout.view_theme_chooser, content, false);
-        View normal = panel.findViewById(R.id.themeNormal), liquid = panel.findViewById(R.id.themeLiquid),
-                classic = panel.findViewById(R.id.themeClassic);
-        if (chosen(prefs)) (isClassic(prefs) ? classic : isLiquid(prefs) ? liquid : normal).setSelected(true);
-        View.OnClickListener pick = v -> {
-            sound.play();
-            boolean wasClassic = isClassic(prefs);
-            prefs.edit().putString(KEY, v == classic ? CLASSIC : v == liquid ? LIQUID : NORMAL).apply();
-            content.removeView(panel);
-            if (wasClassic != isClassic(prefs)) a.recreate();   // l'autre disposition a ses propres vues
-            else changed.run();
-        };
-        normal.setOnClickListener(pick);
-        liquid.setOnClickListener(pick);
-        classic.setOnClickListener(pick);
-        content.addView(panel);
-    }
 }

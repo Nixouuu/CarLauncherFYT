@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
 
         HomeTheme.apply(this, prefs);
         mediaHub.themeChanged();   // fond du style Liquide prêt avant la première pochette
-        if (!HomeTheme.chosen(prefs)) ui.postDelayed(offerTheme, 1000);
+        if (!Setup.isDone(prefs)) ui.postDelayed(offerSetup, 1000);
         initDefaultWaze();
         setupActions();
         refreshPhoneDot();
@@ -180,22 +180,22 @@ public class MainActivity extends Activity {
     }
 
     private int stoppedSeconds;
-    private boolean themeOffered;
+    private boolean setupOffered;
 
     /**
-     * Choix du style proposé une fois après la mise à jour, seulement à l'arrêt : il couvre la carte et la vitesse.
+     * Questionnaire proposé une fois après la mise à jour, seulement à l'arrêt : il couvre la carte et la vitesse.
      * Sans GPS, on ne sait pas si l'auto roule : on ne propose rien (le choix reste dans Réglages).
      */
-    private final Runnable offerTheme = new Runnable() {
+    private final Runnable offerSetup = new Runnable() {
         @Override
         public void run() {
-            if (HomeTheme.chosen(prefs)) return;
+            if (Setup.isDone(prefs)) return;
             if (liveMap.isMoving()) {
                 stoppedSeconds = 0;
-                if (themeOffered) HomeTheme.closeChooser(MainActivity.this);
-                themeOffered = false;
-            } else if (!themeOffered && liveMap.isStopped() && !navigator.isActive() && ++stoppedSeconds >= 10) {
-                themeOffered = true;
+                if (setupOffered) Setup.close(MainActivity.this);
+                setupOffered = false;
+            } else if (!setupOffered && liveMap.isStopped() && !navigator.isActive() && ++stoppedSeconds >= 10) {
+                setupOffered = true;
                 chooseTheme();
             }
             ui.postDelayed(this, 1000);
@@ -203,10 +203,7 @@ public class MainActivity extends Activity {
     };
 
     private void chooseTheme() {
-        HomeTheme.choose(this, prefs, sound, () -> {
-            HomeTheme.apply(this, prefs);
-            mediaHub.themeChanged();
-        });
+        Setup.show(this, prefs, sound, this::recreate);
     }
 
     // ---------------------------------------------------------------- actions
@@ -319,7 +316,6 @@ public class MainActivity extends Activity {
                 CarWatch.get(MainActivity.this).updateBar();
                 weather.update(liveMap.lastLocation());
             }
-            @Override public void mapChanged() { recreate(); }
             @Override public void chooseTheme() { MainActivity.this.chooseTheme(); }
             @Override public void testVoice() { navigator.testVoice(); }
         });
@@ -391,6 +387,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         // Launcher : le bouton retour ne quitte pas l'accueil ; il ferme seulement la recherche.
+        if (Setup.isDone(prefs) && Setup.close(this)) return;
         if (placeSearch != null && placeSearch.isOpen()) placeSearch.close();
     }
 
