@@ -42,12 +42,16 @@ else
   adb shell am start -W -n $P/.MainActivity --es state music >/dev/null
   for i in $(seq 25); do adb emu geo fix $(awk "BEGIN{print -73.5673+$i*0.00012}") 45.5017 30 8 30 >/dev/null; sleep 1; done
   cap choix-en-roulant
-  for i in $(seq 25); do adb emu geo fix -73.5643 45.5017 30 8 0 >/dev/null; sleep 1; done
-  cap choix-du-style
-  # toucher « Comme avant » : doit changer de disposition sans planter
-  adb logcat -c; adb shell input tap 840 330; sleep 6
-  cap apres-choix-comme-avant
+  for i in $(seq 16); do adb emu geo fix -73.5643 45.5017 30 8 0 >/dev/null; sleep 1; done
+  cap choix-1-style; adb logcat -c; adb shell input tap 840 330; sleep 2
+  cap choix-2-carte; adb shell input tap 300 330; sleep 2
+  cap choix-3-vehicule; adb shell input tap 150 330; sleep 9
+  cap apres-choix
   adb logcat -d -s AndroidRuntime:E | tail -30 > shots/apres-choix.log
+  adb shell am force-stop $P
+  adb shell am start -W -n $P/.MainActivity --es theme normal --es state music --es oldmap 1 --es v auto >/dev/null
+  for i in $(seq 20); do adb emu geo fix $(awk "BEGIN{print -73.5673+$i*0.00012}") 45.5017 30 8 30 >/dev/null; sleep 1; done
+  cap ancienne-carte
 fi
 find shots -name '*.log' -size -2c -delete
 ls -l shots

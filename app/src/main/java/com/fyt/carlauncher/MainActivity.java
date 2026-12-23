@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
         configureOsmdroid();
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String demo = getIntent().getStringExtra("theme");
-        if (demo != null && savedInstanceState == null) prefs.edit().putString("home_theme", demo).commit();
+        if (demo != null && savedInstanceState == null) prefs.edit().putString("home_theme", demo).putInt("setup_done", 1).putBoolean("gl_map", !getIntent().hasExtra("oldmap")).putString("vehicle", getIntent().hasExtra("v") ? getIntent().getStringExtra("v") : "lancer").commit();
         setContentView(HomeTheme.layout(prefs));
 
         sound = ClickSound.get(this);
