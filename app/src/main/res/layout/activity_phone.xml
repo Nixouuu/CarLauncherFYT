@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Écran Téléphone : clavier à gauche, contacts à droite. -->
+<!-- Focusable : sinon le champ de recherche prend le focus et ouvre le clavier dès l'entrée. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -157,7 +160,7 @@
                         android:inputType="textPersonName"
                         android:paddingLeft="8dp"
                         android:textColor="@color/text_primary"
-                        android:textColorHint="@color/text_muted"
+                        android:textColorHint="#A0A0A6"
                         android:textSize="17sp" />
                 </LinearLayout>
 
@@ -198,6 +201,14 @@
                     android:textColor="@color/text_secondary"
                     android:textSize="15sp" />
             </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/contactKeyboard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

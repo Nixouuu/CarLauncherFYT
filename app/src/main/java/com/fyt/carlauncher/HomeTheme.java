@@ -59,6 +59,8 @@ final class HomeTheme {
         // Coins arrondis : l'attribut XML clipToOutline est ignoré avant Android 12, il faut le faire ici.
         map.setClipToOutline(true);
         art.setClipToOutline(true);
+        art.setBackgroundResource(liquid ? R.drawable.bg_glass_fill : R.drawable.bg_art);
+        a.findViewById(R.id.btnNavWaze).setBackgroundResource(liquid ? R.drawable.bg_glass_fill : R.drawable.bg_chip);
         // Blanc plein dans tous les styles : en verre, le bouton le plus utilisé se confondait avec la carte.
         a.findViewById(R.id.btnPlayPause).setBackgroundResource(R.drawable.bg_circle_white);
         if (liquid) {
@@ -101,6 +103,11 @@ final class HomeTheme {
     }
 
     /** Écran de choix par-dessus l'accueil. Il ne se ferme qu'en touchant un des deux styles. */
+    static void closeChooser(Activity a) {
+        View panel = a.findViewById(R.id.themeChooser);
+        if (panel != null) ((ViewGroup) panel.getParent()).removeView(panel);
+    }
+
     static void choose(Activity a, SharedPreferences prefs, ClickSound sound, Runnable changed) {
         ViewGroup content = a.findViewById(android.R.id.content);
         if (content.findViewById(R.id.themeChooser) != null) return;

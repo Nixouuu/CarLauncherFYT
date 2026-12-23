@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- scrollIndicators : un trait sépare le titre et le bouton du contenu qui défile dessous. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:paddingTop="12dp">
@@ -36,6 +38,15 @@
         <TextView
             style="@style/SettingsHint"
             android:text="@string/settings_weather_hint" />
+
+        <Switch
+            android:id="@+id/swGlMap"
+            style="@style/SettingsSwitch"
+            android:text="@string/settings_gl_map" />
+
+        <TextView
+            style="@style/SettingsHint"
+            android:text="@string/settings_gl_map_hint" />
 
         <Switch
             android:id="@+id/swMiniBar"

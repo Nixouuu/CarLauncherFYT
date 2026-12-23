@@ -125,7 +125,7 @@ public class MainActivity extends Activity {
         liveMap = new LiveMap(this, (MapView) findViewById(R.id.mapView),
                 (TextView) findViewById(R.id.tvSpeed), findViewById(R.id.btnRecenter));
         liveMap.setAttributionView((TextView) findViewById(R.id.tvMapAttribution));
-        liveMap.setup();
+        liveMap.setup(prefs);
         navigator = new Navigator(this, liveMap.map(), liveMap);
         liveMap.setLocationObserver(navigator::onLocation);
         liveMap.setSnapper(navigator::snapped);   // en guidage, la voiture est collée au tracé
@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
 
         HomeTheme.apply(this, prefs);
         mediaHub.themeChanged();   // fond du style Liquide prêt avant la première pochette
-        if (!HomeTheme.chosen(prefs)) chooseTheme();   // première ouverture après la mise à jour
+        if (!HomeTheme.chosen(prefs)) ui.postDelayed(offerTheme, 1000);
         initDefaultWaze();
         setupActions();
         refreshPhoneDot();
@@ -178,6 +178,29 @@ public class MainActivity extends Activity {
         cfg.setTileFileSystemCacheMaxBytes(300L * 1024 * 1024);
         cfg.setTileFileSystemCacheTrimBytes(250L * 1024 * 1024);
     }
+
+    private int stoppedSeconds;
+    private boolean themeOffered;
+
+    /**
+     * Choix du style proposé une fois après la mise à jour, seulement à l'arrêt : il couvre la carte et la vitesse.
+     * Sans GPS, on ne sait pas si l'auto roule : on ne propose rien (le choix reste dans Réglages).
+     */
+    private final Runnable offerTheme = new Runnable() {
+        @Override
+        public void run() {
+            if (HomeTheme.chosen(prefs)) return;
+            if (liveMap.isMoving()) {
+                stoppedSeconds = 0;
+                if (themeOffered) HomeTheme.closeChooser(MainActivity.this);
+                themeOffered = false;
+            } else if (!themeOffered && liveMap.isStopped() && !navigator.isActive() && ++stoppedSeconds >= 10) {
+                themeOffered = true;
+                chooseTheme();
+            }
+            ui.postDelayed(this, 1000);
+        }
+    };
 
     private void chooseTheme() {
         HomeTheme.choose(this, prefs, sound, () -> {
@@ -296,6 +319,7 @@ public class MainActivity extends Activity {
                 CarWatch.get(MainActivity.this).updateBar();
                 weather.update(liveMap.lastLocation());
             }
+            @Override public void mapChanged() { recreate(); }
             @Override public void chooseTheme() { MainActivity.this.chooseTheme(); }
             @Override public void testVoice() { navigator.testVoice(); }
         });
@@ -345,7 +369,10 @@ public class MainActivity extends Activity {
         super.onDestroy();
         CarWatch.get(this).clearHome(navigator);
         ui.removeCallbacksAndMessages(null);
-        if (liveMap != null) liveMap.stop(false);
+        if (liveMap != null) {
+            liveMap.stop(false);
+            liveMap.destroy();
+        }
         if (openDialog != null && openDialog.isShowing()) openDialog.dismiss();
         try { unregisterReceiver(packageReceiver); } catch (IllegalArgumentException ignored) {}
         if (fyt != null) fyt.removeListener(fytListener);

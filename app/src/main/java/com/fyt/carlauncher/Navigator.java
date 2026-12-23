@@ -311,6 +311,7 @@ final class Navigator {
         // Sous le marqueur de la voiture (dernier overlay).
         map.getOverlays().add(0, line);
         map.getOverlays().add(0, casing);
+        liveMap.setRoute(r.shape);
         map.invalidate();
     }
 
@@ -355,6 +356,7 @@ final class Navigator {
         if (line != null) map.getOverlays().remove(line);
         if (casing != null) map.getOverlays().remove(casing);
         line = casing = null;
+        liveMap.setRoute(null);
         map.invalidate();
     }
 

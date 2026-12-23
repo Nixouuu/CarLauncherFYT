@@ -2,6 +2,8 @@ package com.fyt.carlauncher;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.content.pm.PackageManager;
 import android.location.GnssStatus;
 import android.location.Location;
@@ -23,7 +25,12 @@ import org.osmdroid.tileprovider.BitmapPool;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.util.TileSystem;
 import org.osmdroid.views.MapView;
+import org.osmdroid.views.Projection;
 import org.osmdroid.views.overlay.Marker;
+import org.osmdroid.views.overlay.Overlay;
+import org.osmdroid.views.overlay.Polyline;
+
+import java.util.List;
 
 /**
  * Carte + position de la voiture + vitesse.
@@ -103,6 +110,7 @@ final class LiveMap implements LocationListener {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private Marker marker;
+    private GlMap gl;
     // Glissement en cours entre deux positions GPS
     private boolean animating;
     private double animFromLat, animFromLon, animToLat, animToLon;
@@ -149,7 +157,7 @@ final class LiveMap implements LocationListener {
         this.locationManager = (LocationManager) activity.getSystemService(Activity.LOCATION_SERVICE);
     }
 
-    void setup() {
+    void setup(SharedPreferences prefs) {
         map.setTileProvider(new TimedTileProvider(activity.getApplicationContext(), MapTiles.SOURCE));
         map.setTilesScaledToDpi(false);
         map.setMultiTouchControls(true);
@@ -166,7 +174,11 @@ final class LiveMap implements LocationListener {
         map.setVerticalMapRepetitionEnabled(false);
         applyTiles(StadiaApi.hasKey());
         if (StadiaApi.hasKey()) {
-            StadiaApi.checkTiles((ok, err) -> { if (!Boolean.TRUE.equals(ok)) applyTiles(false); });
+            StadiaApi.checkTiles((ok, err) -> {
+                if (Boolean.TRUE.equals(ok)) return;
+                closeGl();   // clé refusée : la carte vectorielle n'aurait aucune donnée
+                applyTiles(false);
+            });
         }
         map.getOverlayManager().getTilesOverlay().setLoadingBackgroundColor(0xFF1C1C1E);
         map.getOverlayManager().getTilesOverlay().setLoadingLineColor(0xFF1C1C1E);
@@ -180,6 +192,21 @@ final class LiveMap implements LocationListener {
         marker.setInfoWindow(null);
         marker.setOnMarkerClickListener((m, v) -> true);
         map.getOverlays().add(marker);
+        if (GlMap.isAllowed(prefs)) {
+            try {
+                gl = new GlMap(activity, map, prefs, this::closeGl);
+                useOsmdroidDrawing(false);
+            } catch (RuntimeException | LinkageError e) {   // bibliothèque graphique absente ou refusée
+                glError = e.getClass().getSimpleName();
+                gl = null;
+            }
+        }
+        map.getOverlays().add(new Overlay() {
+            @Override
+            public void draw(Canvas c, Projection p) {
+                if (gl != null) gl.sync(following, hasPosition, shownLat, shownLon, shownBearing);
+            }
+        });
 
         final int slop = ViewConfiguration.get(activity).getScaledTouchSlop();
         map.setOnTouchListener(new View.OnTouchListener() {
@@ -214,6 +241,46 @@ final class LiveMap implements LocationListener {
                 return false;
             }
         });
+    }
+
+    private String glError = "éteinte";
+
+    /** Carte vectorielle abandonnée : osmdroid redessine tout lui-même. */
+    private void closeGl() {
+        if (gl == null) return;
+        glError = gl.state();
+        gl.destroy();
+        gl = null;
+        useOsmdroidDrawing(true);
+    }
+
+    private void useOsmdroidDrawing(boolean on) {
+        map.getOverlayManager().getTilesOverlay().setEnabled(on);
+        marker.setEnabled(on);
+        for (Overlay o : map.getOverlays()) if (o instanceof Polyline) o.setEnabled(on);
+        map.invalidate();
+    }
+
+    /** Trajet à dessiner, ou null. Les lignes osmdroid du Navigator ne servent que sans carte vectorielle. */
+    void setRoute(List<GeoPoint> points) {
+        if (gl == null) return;
+        gl.setRoute(points);
+        useOsmdroidDrawing(false);
+    }
+
+    /** L'auto est arrêtée, d'après une position GPS récente. */
+    boolean isStopped() {
+        return !moving && shownSpeed >= 0 && lastGpsFixAt > 0
+                && SystemClock.elapsedRealtime() - lastGpsFixAt < GPS_STALE_MS;
+    }
+
+    boolean isMoving() {
+        return moving;
+    }
+
+    void destroy() {
+        if (gl != null) gl.destroy();
+        gl = null;
     }
 
     interface LocationObserver {
@@ -370,6 +437,7 @@ final class LiveMap implements LocationListener {
     /** Carte visible (retour à l'accueil). */
     void start() {
         map.onResume();
+        if (gl != null) gl.start();
         visible = true;
         // GPS resté actif en arrière-plan pendant un guidage : on replace la voiture sur sa dernière position.
         if (lastAccepted != null && hasPosition) {
@@ -466,6 +534,7 @@ final class LiveMap implements LocationListener {
      */
     void stop(boolean keepGps) {
         map.onPause();
+        if (gl != null) gl.stop();
         visible = false;
         handler.removeCallbacks(autoRecenter);
         stopGlide();
@@ -488,6 +557,7 @@ final class LiveMap implements LocationListener {
      */
     void trimMemory() {
         if (visible) return;
+        if (gl != null) gl.trimMemory();
         map.getTileProvider().clearTileCache();
         handler.postDelayed(() -> BitmapPool.getInstance().clearBitmapPool(), 1500);
     }
@@ -648,6 +718,7 @@ final class LiveMap implements LocationListener {
                 + " échelle animations=" + Settings.Global.getFloat(activity.getContentResolver(),
                         Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
                 + " zoom=" + String.format(java.util.Locale.ROOT, "%.1f", map.getZoomLevelDouble())
+                + " carte vectorielle=" + (gl != null ? gl.state() : glError)
                 + " suivi=" + following + " orientation carte=" + Math.round(map.getMapOrientation()) + "°";
     }
 

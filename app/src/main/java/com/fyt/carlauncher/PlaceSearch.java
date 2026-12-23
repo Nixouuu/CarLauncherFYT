@@ -1,7 +1,6 @@
 package com.fyt.carlauncher;
 
 import android.app.Activity;
-import android.content.Context;
 import android.content.SharedPreferences;
 import android.location.Location;
 import android.os.Handler;
@@ -11,10 +10,10 @@ import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
+import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
@@ -40,6 +39,7 @@ final class PlaceSearch {
     private final TextView hint;
     private final Adapter adapter = new Adapter();
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Keyboard keyboard;
     private int requestSeq;
 
     PlaceSearch(Activity activity, SharedPreferences prefs, ClickSound sound, LiveMap liveMap, Navigator navigator) {
@@ -70,14 +70,16 @@ final class PlaceSearch {
                 handler.postDelayed(() -> search(s.toString()), 350);
             }
         });
-        input.setOnEditorActionListener((v, actionId, e) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                handler.removeCallbacksAndMessages(null);
-                search(input.getText().toString());
-                hideKeyboard();
-                return true;
+        keyboard = new Keyboard(activity, (LinearLayout) activity.findViewById(R.id.searchKeyboard), input, true, sound, () -> {
+            handler.removeCallbacksAndMessages(null);
+            search(input.getText().toString());
+        });
+        // Parcourir les résultats cache le clavier ; toucher le champ le ramène.
+        list.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override public void onScroll(AbsListView v, int first, int visible, int total) {}
+            @Override public void onScrollStateChanged(AbsListView v, int state) {
+                if (state == SCROLL_STATE_TOUCH_SCROLL) keyboard.hide();
             }
-            return false;
         });
     }
 
@@ -91,20 +93,14 @@ final class PlaceSearch {
         showRecents();
         if (!StadiaApi.hasKey()) hint.setText(R.string.nav_no_key);
         input.requestFocus();
-        InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (imm != null) imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
+        keyboard.show();
     }
 
     void close() {
         requestSeq++;   // une recherche encore en route ne remplira pas le panneau à sa prochaine ouverture
         handler.removeCallbacksAndMessages(null);
-        hideKeyboard();
+        keyboard.hide();
         panel.setVisibility(View.GONE);
-    }
-
-    private void hideKeyboard() {
-        InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
     }
 
     private void search(String text) {
